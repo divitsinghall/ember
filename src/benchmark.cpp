@@ -37,28 +37,40 @@ static float average(const std::vector<float>& values)
     return static_cast<float>(sum / static_cast<double>(values.size()));
 }
 
-// Nearest-rank percentile: the smallest value that at least 95% of the values do not exceed.
-static float percentile95(std::vector<float> values)
+// Nearest-rank percentile: the smallest value that at least `fraction` of the values do not exceed.
+static float percentile(std::vector<float> values, double fraction)
 {
     std::sort(values.begin(), values.end());
-    std::size_t rank = static_cast<std::size_t>(std::ceil(0.95 * static_cast<double>(values.size())));
+    std::size_t rank = static_cast<std::size_t>(std::ceil(fraction * static_cast<double>(values.size())));
     return values[rank - 1];
 }
 
-static bool writeCsv(const std::string& outPath, const std::vector<std::vector<float>>& columns)
+static bool writeCsv(const BenchmarkOptions& options, int meshesDrawn, int meshCount, int staleFrames,
+                     const std::vector<std::vector<float>>& columns)
 {
-    std::ofstream file(outPath);
+    std::ofstream file(options.outPath);
     if (!file) {
-        std::fprintf(stderr, "Cannot open %s for writing\n", outPath.c_str());
+        std::fprintf(stderr, "Cannot open %s for writing\n", options.outPath.c_str());
         return false;
     }
 
     char date[16];
     std::time_t now = std::time(nullptr);
     std::strftime(date, sizeof(date), "%Y-%m-%d", std::localtime(&now));
+    const char* culling = "off";
+    if (options.culling) {
+        culling = "on";
+    }
     file << "# GPU: " << reinterpret_cast<const char*>(glGetString(GL_RENDERER)) << "\n";
     file << "# OS: " << osName << "\n";
     file << "# Date: " << date << "\n";
+    file << "# Model: " << options.modelPath << "\n";
+    file << "# Framebuffer: " << benchmarkWidth << " x " << benchmarkHeight << "\n";
+    file << "# Shadow map: " << options.shadowSize << " x " << options.shadowSize << "\n";
+    file << "# Frustum culling: " << culling << "\n";
+    file << "# Meshes drawn: " << meshesDrawn << " of " << meshCount << "\n";
+    file << "# Frames: " << columns[0].size() << " recorded, " << warmupFrames << " warmup skipped, " << staleFrames
+         << " stale skipped\n";
 
     file << "frame";
     for (int column = 0; column < columnCount; ++column) {
@@ -75,7 +87,7 @@ static bool writeCsv(const std::string& outPath, const std::vector<std::vector<f
     return true;
 }
 
-bool runBenchmark(GLFWwindow* window, Renderer& renderer, const Model& model, int frames, const std::string& outPath)
+bool runBenchmark(GLFWwindow* window, Renderer& renderer, const Model& model, const BenchmarkOptions& options)
 {
     int width = 0;
     int height = 0;
@@ -90,14 +102,18 @@ bool runBenchmark(GLFWwindow* window, Renderer& renderer, const Model& model, in
     // Halfway along Sponza's nave at eye height, looking toward +X, so the -X half of the building is behind the camera.
     Camera camera(glm::vec3(0.0f, 2.0f, 0.0f), 0.0f, 0.0f);
     RenderSettings settings;
+    settings.cullingEnabled = options.culling;
     GpuTimer timer;
     std::vector<std::vector<float>> columns(columnCount);
 
     // A stale timer result repeats an older frame's value, so those frames are not recorded. The cap
     // stops a run where results are almost never ready instead of looping forever.
+    int frames = options.frames;
     int maxFrames = warmupFrames + 10 * frames;
     int recorded = 0;
     int staleFrames = 0;
+    // The camera never moves, so every frame draws the same meshes.
+    int meshesDrawn = 0;
     double lastTime = glfwGetTime();
     for (int frame = 0; frame < maxFrames && recorded < frames; ++frame) {
         // Measured at the start of this frame, so it is the length of the previous frame, the same frame the GPU results describe.
@@ -105,7 +121,7 @@ bool runBenchmark(GLFWwindow* window, Renderer& renderer, const Model& model, in
         float cpuFrameMs = static_cast<float>((now - lastTime) * 1000.0);
         lastTime = now;
 
-        renderer.render(model, camera, settings, timer, width, height);
+        meshesDrawn = renderer.render(model, camera, settings, timer, width, height);
         bool fresh = timer.endFrame();
         glfwSwapBuffers(window);
         glfwPollEvents();
@@ -129,14 +145,15 @@ bool runBenchmark(GLFWwindow* window, Renderer& renderer, const Model& model, in
                      recorded, frames, maxFrames - warmupFrames);
         return false;
     }
-    if (!writeCsv(outPath, columns)) {
+    if (!writeCsv(options, meshesDrawn, model.meshCount(), staleFrames, columns)) {
         return false;
     }
 
     std::printf("%d frames recorded, %d skipped because a GPU timer result was not ready\n", recorded, staleFrames);
+    std::printf("Meshes drawn: %d of %d\n", meshesDrawn, model.meshCount());
     for (int column = 0; column < columnCount; ++column) {
-        std::printf("%-14s average %8.3f ms   p95 %8.3f ms\n", columnNames[column], average(columns[column]),
-                    percentile95(columns[column]));
+        std::printf("%-14s average %8.3f ms   p50 %8.3f ms   p95 %8.3f ms\n", columnNames[column],
+                    average(columns[column]), percentile(columns[column], 0.50), percentile(columns[column], 0.95));
     }
     return true;
 }

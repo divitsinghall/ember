@@ -19,6 +19,7 @@ struct CommandLine {
     int frames = 500;
     std::string outPath = "results.csv";
     int shadowSize = 2048;
+    bool culling = true;
 };
 
 // Returns 0 when text is not a whole number from 1 to 1000000. The upper limit keeps 10 x frames inside an int.
@@ -40,6 +41,8 @@ static bool parseCommandLine(int argc, char** argv, CommandLine& commandLine)
         bool hasValue = i + 1 < argc;
         if (arg == "--bench") {
             commandLine.bench = true;
+        } else if (arg == "--no-cull") {
+            commandLine.culling = false;
         } else if (arg == "--frames" && hasValue) {
             ++i;
             commandLine.frames = parsePositiveInt(argv[i]);
@@ -107,7 +110,7 @@ int main(int argc, char** argv)
 {
     CommandLine commandLine;
     if (!parseCommandLine(argc, argv, commandLine)) {
-        std::fprintf(stderr, "Usage: ember [path/to/model.gltf] [--shadow-size N] [--bench [--frames N] [--out results.csv]]\n");
+        std::fprintf(stderr, "Usage: ember [path/to/model.gltf] [--shadow-size N] [--bench [--frames N] [--out results.csv] [--no-cull]]\n");
         return 1;
     }
 
@@ -149,7 +152,9 @@ int main(int argc, char** argv)
         Renderer renderer(commandLine.shadowSize);
         Model model(commandLine.modelPath);
         if (commandLine.bench) {
-            if (!runBenchmark(window, renderer, model, commandLine.frames, commandLine.outPath)) {
+            BenchmarkOptions options{commandLine.modelPath, commandLine.shadowSize, commandLine.culling,
+                                     commandLine.frames, commandLine.outPath};
+            if (!runBenchmark(window, renderer, model, options)) {
                 exitCode = 1;
             }
         } else {
