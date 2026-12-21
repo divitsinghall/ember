@@ -77,3 +77,10 @@
 - Two query sets alternate: one is written this frame while last frame's set is read. A result is read only when GL_QUERY_RESULT_AVAILABLE is true; otherwise the pass keeps its previous value, so the CPU never waits on the GPU. A third set or a ring of sets would make missing results rarer, but stale values for a frame are fine for a panel.
 - A pass that did not run last frame (shadows off) shows 0, because asking for the result of a query that never began is a GL error.
 - CPU frame time is the frame-to-frame time the loop already measures with glfwGetTime, so it includes waiting for vsync. Timing only the CPU submission would need extra timestamps for no use in the acceptance check.
+
+## FR10: Benchmark mode
+
+- `ember model.gltf --bench --frames N --out file.csv [--shadow-size N]` renders from a fixed camera at (0, 2, 0) looking toward +X, halfway along Sponza's nave, so the -X half of the building is behind it. It skips 60 warmup frames, writes one CSV row per frame (CPU frame ms and GPU ms for shadow, forward and tonemap), prints the average and nearest-rank p95 of each column, and exits. There is no LearnOpenGL chapter; it applies the PRD's "How to measure" steps.
+- The window is 1920 x 1080 with the Retina framebuffer off and vsync off (glfwSwapInterval(0)), and the run stops with an error if the framebuffer is not exactly 1920 x 1080, rather than measuring at the wrong resolution. ImGui is not drawn, so the UI pass is not in the CSV.
+- A frame is recorded only when GpuTimer::endFrame reports every result was ready, because a stale result repeats an older frame's value. The run gives up after 10 x N frames past the warmup. Blocking on GL_QUERY_RESULT would record every frame but stall the CPU and change the CPU frame time being measured.
+- The CSV header has the GPU from GL_RENDERER, the OS name from a compile-time platform check and the date. The OS version is not included, because getting it needs a different API on each platform.

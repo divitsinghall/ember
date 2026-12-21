@@ -23,8 +23,9 @@ void GpuTimer::end()
     glEndQuery(GL_TIME_ELAPSED);
 }
 
-void GpuTimer::endFrame()
+bool GpuTimer::endFrame()
 {
+    bool allFresh = true;
     int readSet = 1 - m_writeSet;
     for (int pass = 0; pass < GpuPassCount; ++pass) {
         // Asking for the result of a query that never began is a GL error.
@@ -40,10 +41,13 @@ void GpuTimer::endFrame()
             GLuint64 nanoseconds = 0;
             glGetQueryObjectui64v(query, GL_QUERY_RESULT, &nanoseconds);
             m_milliseconds[pass] = static_cast<float>(static_cast<double>(nanoseconds) / 1.0e6);
+        } else {
+            allFresh = false;
         }
         m_started[readSet][pass] = false;
     }
     m_writeSet = readSet;
+    return allFresh;
 }
 
 float GpuTimer::milliseconds(GpuPass pass) const

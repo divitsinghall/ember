@@ -9,6 +9,13 @@ static const glm::vec3 worldUp = glm::vec3(0.0f, 1.0f, 0.0f);
 static const float moveSpeed = 3.0f;
 static const float mouseSensitivity = 0.1f;
 
+Camera::Camera(glm::vec3 position, float yaw, float pitch)
+    : m_position(position)
+    , m_yaw(yaw)
+    , m_pitch(pitch)
+{
+}
+
 void Camera::update(GLFWwindow* window, float deltaTime)
 {
     glm::vec3 forward = front();

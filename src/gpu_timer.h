@@ -23,8 +23,9 @@ public:
     // Only one GL_TIME_ELAPSED query can be active at a time, so timed passes must not overlap.
     void begin(GpuPass pass);
     void end();
-    // Call once per frame after the last timed pass.
-    void endFrame();
+    // Call once per frame after the last timed pass. Returns false if a pass that ran last frame had
+    // no result ready yet and so still shows an older value.
+    bool endFrame();
     // A pass that was skipped last frame reads 0.
     float milliseconds(GpuPass pass) const;
 

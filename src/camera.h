@@ -6,6 +6,10 @@ struct GLFWwindow;
 
 class Camera {
 public:
+    Camera() = default;
+    // Yaw and pitch in degrees; yaw 0 looks along +X and turns toward +Z.
+    Camera(glm::vec3 position, float yaw, float pitch);
+
     void update(GLFWwindow* window, float deltaTime);
     glm::mat4 viewMatrix() const;
     glm::mat4 projectionMatrix(float aspect) const;

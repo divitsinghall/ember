@@ -9,8 +9,6 @@
 #include <cstdio>
 #include <string>
 
-static const int shadowMapSize = 2048;
-
 #ifndef NDEBUG
 void checkGlError(const char* passName)
 {
@@ -83,10 +81,11 @@ static glm::vec3 lightDirection(const RenderSettings& settings)
     return -towardLight;
 }
 
-Renderer::Renderer()
+Renderer::Renderer(int shadowMapSize)
     : m_shadowShader("shaders/shadow.vert", "shaders/shadow.frag")
     , m_pbrShader("shaders/pbr.vert", "shaders/pbr.frag")
     , m_tonemapShader("shaders/tonemap.vert", "shaders/tonemap.frag")
+    , m_shadowMapSize(shadowMapSize)
     , m_shadowMap(shadowMapSize, shadowMapSize, FramebufferKind::DepthOnly)
     , m_fullscreenQuad(makeFullscreenQuad())
     , m_pointLights(makePointLights())
@@ -108,7 +107,7 @@ void Renderer::render(const Model& model, const Camera& camera, const RenderSett
     if (settings.shadowsEnabled) {
         timer.begin(GpuPassShadow);
         m_shadowMap.bind();
-        glViewport(0, 0, shadowMapSize, shadowMapSize);
+        glViewport(0, 0, m_shadowMapSize, m_shadowMapSize);
         glEnable(GL_DEPTH_TEST);
         glClear(GL_DEPTH_BUFFER_BIT);
         m_shadowShader.use();

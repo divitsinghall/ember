@@ -42,7 +42,8 @@ void checkGlError(const char* passName);
 
 class Renderer {
 public:
-    Renderer();
+    // shadowMapSize is the width and height of the square shadow map in texels.
+    explicit Renderer(int shadowMapSize);
 
     // width and height are the window's framebuffer size in pixels and must be non-zero.
     void render(const Model& model, const Camera& camera, const RenderSettings& settings, GpuTimer& timer, int width, int height);
@@ -51,6 +52,7 @@ private:
     Shader m_shadowShader;
     Shader m_pbrShader;
     Shader m_tonemapShader;
+    int m_shadowMapSize;
     Framebuffer m_shadowMap;
     std::unique_ptr<Mesh> m_fullscreenQuad;
     std::vector<PointLight> m_pointLights;

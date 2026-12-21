@@ -55,6 +55,7 @@ target_include_directories(imgui PRIVATE ${glfw_SOURCE_DIR}/include)
 
 add_executable(ember
     src/main.cpp
+    src/benchmark.cpp
     src/camera.cpp
     src/shader.cpp
     src/texture.cpp
