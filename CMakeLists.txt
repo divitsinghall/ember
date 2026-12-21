@@ -24,13 +24,23 @@ FetchContent_Declare(glm
     GIT_REPOSITORY https://github.com/g-truc/glm.git
     GIT_TAG 1.0.1
     GIT_SHALLOW TRUE)
-FetchContent_MakeAvailable(glfw glm)
+FetchContent_Declare(stb
+    GIT_REPOSITORY https://github.com/nothings/stb.git
+    GIT_TAG 21866938dc8288aec83f31bb02e655a0d3847cd7)
+FetchContent_MakeAvailable(glfw glm stb)
 
 add_library(glad STATIC third_party/glad/src/glad.c)
 target_include_directories(glad PUBLIC third_party/glad/include)
 
-add_executable(ember src/main.cpp src/camera.cpp)
+add_executable(ember
+    src/main.cpp
+    src/camera.cpp
+    src/shader.cpp
+    src/texture.cpp
+    src/mesh.cpp)
 target_link_libraries(ember PRIVATE glad glfw glm::glm)
+# SYSTEM keeps -Wall -Wextra from reporting warnings inside stb_image itself.
+target_include_directories(ember SYSTEM PRIVATE ${stb_SOURCE_DIR})
 
 if(MSVC)
     target_compile_options(ember PRIVATE /W4)
