@@ -1,6 +1,8 @@
 #include <glad/glad.h>
 #include <GLFW/glfw3.h>
 
+#include "camera.h"
+
 #include <cstdio>
 
 #ifndef NDEBUG
@@ -40,7 +42,14 @@ int main()
         return 1;
     }
 
+    Camera camera;
+    double lastTime = glfwGetTime();
+
     while (!glfwWindowShouldClose(window)) {
+        double now = glfwGetTime();
+        float deltaTime = static_cast<float>(now - lastTime);
+        lastTime = now;
+
         // Framebuffer size is in pixels, which differs from window size on high-DPI screens.
         int width = 0;
         int height = 0;
@@ -49,6 +58,8 @@ int main()
             glfwWaitEvents();
             continue;
         }
+
+        camera.update(window, deltaTime);
 
         glViewport(0, 0, width, height);
         glClearColor(0.1f, 0.12f, 0.15f, 1.0f);

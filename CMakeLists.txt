@@ -29,7 +29,7 @@ FetchContent_MakeAvailable(glfw glm)
 add_library(glad STATIC third_party/glad/src/glad.c)
 target_include_directories(glad PUBLIC third_party/glad/include)
 
-add_executable(ember src/main.cpp)
+add_executable(ember src/main.cpp src/camera.cpp)
 target_link_libraries(ember PRIVATE glad glfw glm::glm)
 
 if(MSVC)
