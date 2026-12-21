@@ -7,9 +7,11 @@
 
 #include <glm/glm.hpp>
 
+#include <cstddef>
 #include <cstdio>
 #include <exception>
 #include <string>
+#include <vector>
 
 #ifndef NDEBUG
 static void checkGlError(const char* passName)
@@ -22,10 +24,36 @@ static void checkGlError(const char* passName)
 }
 #endif
 
+struct PointLight {
+    glm::vec3 position;
+    glm::vec3 color;
+};
+
+// Two rows of eight along Sponza's nave, 1 m above the floor. The four lights at x = +-1.5 also light the helmet at the origin.
+static std::vector<PointLight> makePointLights()
+{
+    const glm::vec3 colors[4] = {
+        glm::vec3(4.0f, 3.0f, 2.0f),
+        glm::vec3(2.0f, 3.0f, 4.0f),
+        glm::vec3(4.0f, 2.0f, 2.0f),
+        glm::vec3(2.0f, 4.0f, 2.0f),
+    };
+
+    std::vector<PointLight> lights;
+    for (int i = 0; i < 8; ++i) {
+        float x = -10.5f + 3.0f * static_cast<float>(i);
+        lights.push_back(PointLight{glm::vec3(x, 1.0f, -1.5f), colors[i % 4]});
+        lights.push_back(PointLight{glm::vec3(x, 1.0f, 1.5f), colors[(i + 2) % 4]});
+    }
+    return lights;
+}
+
 static void runFrameLoop(GLFWwindow* window, const Shader& shader, const Model& model)
 {
     const glm::vec3 lightDirection = glm::normalize(glm::vec3(-0.5f, -1.0f, -0.3f));
-    const glm::vec3 lightColor = glm::vec3(1.0f);
+    // A lit white surface reflects about 1/pi of the light, so an intensity of 3 keeps it near 1 without tonemapping.
+    const glm::vec3 lightColor = glm::vec3(3.0f);
+    const std::vector<PointLight> pointLights = makePointLights();
 
     Camera camera;
     double lastTime = glfwGetTime();
@@ -56,6 +84,13 @@ static void runFrameLoop(GLFWwindow* window, const Shader& shader, const Model& 
         shader.setMat4("projection", camera.projectionMatrix(aspect));
         shader.setVec3("lightDirection", lightDirection);
         shader.setVec3("lightColor", lightColor);
+        shader.setVec3("cameraPosition", camera.position());
+        shader.setInt("pointLightCount", static_cast<int>(pointLights.size()));
+        for (std::size_t i = 0; i < pointLights.size(); ++i) {
+            std::string prefix = "pointLights[" + std::to_string(i) + "]";
+            shader.setVec3(prefix + ".position", pointLights[i].position);
+            shader.setVec3(prefix + ".color", pointLights[i].color);
+        }
         model.draw(shader);
 #ifndef NDEBUG
         checkGlError("forward");
@@ -106,7 +141,7 @@ int main(int argc, char** argv)
     // The shader and model live inside the try block so their GL objects are freed before glfwTerminate.
     int exitCode = 0;
     try {
-        Shader shader("shaders/basic.vert", "shaders/basic.frag");
+        Shader shader("shaders/pbr.vert", "shaders/pbr.frag");
         Model model(modelPath);
         runFrameLoop(window, shader, model);
     } catch (const std::exception& error) {

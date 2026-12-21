@@ -27,6 +27,8 @@ private:
         float metallicFactor;
         float roughnessFactor;
         glm::vec3 emissiveFactor;
+        float alphaCutoff;
+        bool doubleSided;
     };
 
     struct DrawItem {

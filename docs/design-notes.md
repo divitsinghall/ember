@@ -39,3 +39,11 @@
 - Triangles with zero UV area (DamagedHelmet has 10) are skipped, and a vertex left with no tangent gets any vector perpendicular to its normal. MikkTSpace would match the Khronos viewer exactly but is an extra library and much more code.
 - Every image is loaded once up front, indexed by its glTF image index, instead of lazily on first use. That is simpler and both test models use all their images.
 - The model path comes from the first command-line argument, with DamagedHelmet as the default.
+
+## FR5: PBR shading
+
+- Cook-Torrance with the GGX distribution, Schlick-GGX Smith geometry and Fresnel-Schlick, following LearnOpenGL "PBR Theory" and "PBR Lighting". One directional light and up to 16 point lights with inverse-square falloff, all in one forward pass.
+- Normal mapping follows LearnOpenGL "Normal Mapping": the vertex shader builds the TBN matrix, re-orthogonalizes the tangent and takes the bitangent sign from the tangent's w. Tangents use the model matrix, normals its inverse transpose.
+- Ambient is LearnOpenGL's constant 0.03 times albedo, scaled by the occlusion texture; the emissive texture times its factor is added last. Image-based lighting would give real ambient reflections but is a P2 non-goal.
+- MASK materials discard below alphaCutoff; opaque materials use a cutoff of 0, which never discards, so the shader needs no alpha-mode flag. Face culling stays off, so double-sided leaves draw from both sides without extra state changes, and their back faces flip the normal (checked with gl_FrontFacing) as the glTF spec asks.
+- The 16 point lights sit at fixed positions in two rows along Sponza's nave. Light values stay in linear space without tonemapping until FR7, so the directional light uses an intensity of 3 to keep lit surfaces readable.

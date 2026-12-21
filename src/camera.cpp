@@ -58,6 +58,11 @@ glm::mat4 Camera::projectionMatrix(float aspect) const
     return glm::perspective(glm::radians(60.0f), aspect, 0.1f, 100.0f);
 }
 
+glm::vec3 Camera::position() const
+{
+    return m_position;
+}
+
 glm::vec3 Camera::front() const
 {
     float yaw = glm::radians(m_yaw);

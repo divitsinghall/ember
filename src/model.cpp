@@ -149,6 +149,12 @@ Model::Model(const std::string& path)
         material.metallicFactor = pbr.metallic_factor;
         material.roughnessFactor = pbr.roughness_factor;
         material.emissiveFactor = glm::make_vec3(source.emissive_factor);
+        // Alpha never drops below 0, so a cutoff of 0 never discards fragments of opaque materials.
+        material.alphaCutoff = 0.0f;
+        if (source.alpha_mode == cgltf_alpha_mode_mask) {
+            material.alphaCutoff = source.alpha_cutoff;
+        }
+        material.doubleSided = source.double_sided;
         m_materials.push_back(material);
     }
 
@@ -192,6 +198,8 @@ void Model::draw(const Shader& shader) const
         shader.setFloat("metallicFactor", material.metallicFactor);
         shader.setFloat("roughnessFactor", material.roughnessFactor);
         shader.setVec3("emissiveFactor", material.emissiveFactor);
+        shader.setFloat("alphaCutoff", material.alphaCutoff);
+        shader.setInt("doubleSided", static_cast<int>(material.doubleSided));
         shader.setMat4("model", item.transform);
         item.mesh->draw();
     }

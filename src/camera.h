@@ -9,6 +9,7 @@ public:
     void update(GLFWwindow* window, float deltaTime);
     glm::mat4 viewMatrix() const;
     glm::mat4 projectionMatrix(float aspect) const;
+    glm::vec3 position() const;
 
 private:
     glm::vec3 front() const;
