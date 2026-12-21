@@ -1,0 +1,5 @@
+build/
+assets/models/
+.DS_Store
+.cursor/
+docs/PRD.md
