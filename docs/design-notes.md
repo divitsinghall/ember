@@ -57,7 +57,7 @@
 
 ## FR6: Directional shadow map with PCF
 
-- A 2048 x 2048 depth-only Framebuffer is rendered from the light first, then the forward pass applies 3 x 3 PCF and a slope-scaled bias, following LearnOpenGL "Shadow Mapping". The passes now live in renderer.cpp, in order: shadow, forward, tonemap. Shadows only dim the directional light, not the point lights or ambient.
+- A 2048 x 2048 depth-only Framebuffer is rendered from the light first, then the forward pass applies 3 x 3 PCF and a slope-scaled bias, following LearnOpenGL "Shadow Mapping". The passes now live in renderer.cpp, in order: shadow, forward, tonemap. Shadows only dim the directional light, not the point lights or ambient. The default bias is 0.007; 0.005 left acne on Sponza's floor at light elevations of 65 degrees and lower.
 - Framebuffer takes a FramebufferKind; both kinds use a depth texture, so there is one code path, and DepthOnly sets glDrawBuffer and glReadBuffer to GL_NONE. The border depth of 1.0 makes lookups outside the map read as lit.
 - The orthographic light box is fitted to the model's bounding sphere, built from each primitive's POSITION min and max. Fitting to the camera frustum (or cascaded shadows) gives sharper shadows when zoomed in but is a P2 stretch item.
 - PCF uses a sampler2D and a loop as in the chapter. A sampler2DShadow with hardware comparison would filter each tap for free, but it is one more GL concept for the same 3 x 3 kernel.

@@ -38,6 +38,8 @@ void Ui::draw(RenderSettings& settings)
     // AlwaysClamp also limits values typed in with Ctrl+Click, so the point light count can never exceed the shader's array.
     const ImGuiSliderFlags clamp = ImGuiSliderFlags_AlwaysClamp;
 
+    // Sliders take about two thirds of the width, so 400 leaves room for the longest label. A height of 0 fits the contents.
+    ImGui::SetNextWindowSize(ImVec2(400.0f, 0.0f), ImGuiCond_FirstUseEver);
     ImGui::Begin("Settings");
     ImGui::SliderFloat("Light azimuth", &settings.lightAzimuth, 0.0f, 360.0f, "%.0f deg", clamp);
     ImGui::SliderFloat("Light elevation", &settings.lightElevation, 0.0f, 90.0f, "%.0f deg", clamp);

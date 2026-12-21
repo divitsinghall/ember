@@ -30,7 +30,7 @@ struct RenderSettings {
     float exposure = 1.0f;
     int pointLightCount = maxPointLights;
     // In light-space depth units. Depth range and texel size both scale with the model's radius, so one value suits both models.
-    float shadowBias = 0.005f;
+    float shadowBias = 0.007f;
     bool shadowsEnabled = true;
 };
 
