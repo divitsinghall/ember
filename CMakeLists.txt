@@ -27,7 +27,11 @@ FetchContent_Declare(glm
 FetchContent_Declare(stb
     GIT_REPOSITORY https://github.com/nothings/stb.git
     GIT_TAG 21866938dc8288aec83f31bb02e655a0d3847cd7)
-FetchContent_MakeAvailable(glfw glm stb)
+FetchContent_Declare(cgltf
+    GIT_REPOSITORY https://github.com/jkuhlmann/cgltf.git
+    GIT_TAG v1.15
+    GIT_SHALLOW TRUE)
+FetchContent_MakeAvailable(glfw glm stb cgltf)
 
 add_library(glad STATIC third_party/glad/src/glad.c)
 target_include_directories(glad PUBLIC third_party/glad/include)
@@ -37,10 +41,11 @@ add_executable(ember
     src/camera.cpp
     src/shader.cpp
     src/texture.cpp
-    src/mesh.cpp)
+    src/mesh.cpp
+    src/model.cpp)
 target_link_libraries(ember PRIVATE glad glfw glm::glm)
-# SYSTEM keeps -Wall -Wextra from reporting warnings inside stb_image itself.
-target_include_directories(ember SYSTEM PRIVATE ${stb_SOURCE_DIR})
+# SYSTEM keeps -Wall -Wextra from reporting warnings inside stb_image and cgltf themselves.
+target_include_directories(ember SYSTEM PRIVATE ${stb_SOURCE_DIR} ${cgltf_SOURCE_DIR})
 
 if(MSVC)
     target_compile_options(ember PRIVATE /W4)

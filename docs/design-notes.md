@@ -23,3 +23,11 @@
 - Texture loads RGBA8 through stb_image with mipmaps and repeat wrapping, without the vertical flip LearnOpenGL uses, because glTF UVs already start at the top-left. sRGB formats wait for gamma correction in FR7.
 - No move constructors: owners will hold these in std::unique_ptr, which avoids hand-written move operations that must null out the old GL handle.
 - Framebuffer is deferred to FR6, its first user.
+
+## FR4 (part 1): glTF loading with base color
+
+- Model loads a .gltf with cgltf: each primitive of each node becomes one Mesh, drawn with the node's world matrix from cgltf_node_transform_world, and each base color image is loaded once into a Texture. Follows LearnOpenGL "Model", with cgltf in place of Assimp.
+- Shading is Lambert diffuse from one directional light plus a constant ambient term, as in LearnOpenGL "Basic Lighting" without the specular part. PBR replaces it in FR5.
+- World matrices come straight from cgltf instead of a recursive walk of the node tree, which is less code and gives the same result.
+- A mesh used by several nodes is uploaded once per node. Sharing it would need an extra index table; neither test model needs it so far.
+- The parsed cgltf_data is held in a std::unique_ptr with cgltf_free as the deleter, so every error path frees it without a try/catch.

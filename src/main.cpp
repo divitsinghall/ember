@@ -2,8 +2,13 @@
 #include <GLFW/glfw3.h>
 
 #include "camera.h"
+#include "model.h"
+#include "shader.h"
+
+#include <glm/glm.hpp>
 
 #include <cstdio>
+#include <exception>
 
 #ifndef NDEBUG
 static void checkGlError(const char* passName)
@@ -15,6 +20,50 @@ static void checkGlError(const char* passName)
     }
 }
 #endif
+
+static void runFrameLoop(GLFWwindow* window, const Shader& shader, const Model& model)
+{
+    const glm::vec3 lightDirection = glm::normalize(glm::vec3(-0.5f, -1.0f, -0.3f));
+    const glm::vec3 lightColor = glm::vec3(1.0f);
+
+    Camera camera;
+    double lastTime = glfwGetTime();
+
+    while (!glfwWindowShouldClose(window)) {
+        double now = glfwGetTime();
+        float deltaTime = static_cast<float>(now - lastTime);
+        lastTime = now;
+
+        // Framebuffer size is in pixels, which differs from window size on high-DPI screens.
+        int width = 0;
+        int height = 0;
+        glfwGetFramebufferSize(window, &width, &height);
+        if (width == 0 || height == 0) {
+            glfwWaitEvents();
+            continue;
+        }
+
+        camera.update(window, deltaTime);
+        float aspect = static_cast<float>(width) / static_cast<float>(height);
+
+        glViewport(0, 0, width, height);
+        glClearColor(0.1f, 0.12f, 0.15f, 1.0f);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+
+        shader.use();
+        shader.setMat4("view", camera.viewMatrix());
+        shader.setMat4("projection", camera.projectionMatrix(aspect));
+        shader.setVec3("lightDirection", lightDirection);
+        shader.setVec3("lightColor", lightColor);
+        model.draw(shader);
+#ifndef NDEBUG
+        checkGlError("forward");
+#endif
+
+        glfwSwapBuffers(window);
+        glfwPollEvents();
+    }
+}
 
 int main()
 {
@@ -42,37 +91,20 @@ int main()
         return 1;
     }
 
-    Camera camera;
-    double lastTime = glfwGetTime();
+    glEnable(GL_DEPTH_TEST);
 
-    while (!glfwWindowShouldClose(window)) {
-        double now = glfwGetTime();
-        float deltaTime = static_cast<float>(now - lastTime);
-        lastTime = now;
-
-        // Framebuffer size is in pixels, which differs from window size on high-DPI screens.
-        int width = 0;
-        int height = 0;
-        glfwGetFramebufferSize(window, &width, &height);
-        if (width == 0 || height == 0) {
-            glfwWaitEvents();
-            continue;
-        }
-
-        camera.update(window, deltaTime);
-
-        glViewport(0, 0, width, height);
-        glClearColor(0.1f, 0.12f, 0.15f, 1.0f);
-        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-#ifndef NDEBUG
-        checkGlError("clear");
-#endif
-
-        glfwSwapBuffers(window);
-        glfwPollEvents();
+    // The shader and model live inside the try block so their GL objects are freed before glfwTerminate.
+    int exitCode = 0;
+    try {
+        Shader shader("shaders/basic.vert", "shaders/basic.frag");
+        Model model("assets/models/DamagedHelmet/DamagedHelmet.gltf");
+        runFrameLoop(window, shader, model);
+    } catch (const std::exception& error) {
+        std::fprintf(stderr, "%s\n", error.what());
+        exitCode = 1;
     }
 
     glfwDestroyWindow(window);
     glfwTerminate();
-    return 0;
+    return exitCode;
 }
