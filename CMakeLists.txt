@@ -42,7 +42,8 @@ add_executable(ember
     src/shader.cpp
     src/texture.cpp
     src/mesh.cpp
-    src/model.cpp)
+    src/model.cpp
+    src/framebuffer.cpp)
 target_link_libraries(ember PRIVATE glad glfw glm::glm)
 # SYSTEM keeps -Wall -Wextra from reporting warnings inside stb_image and cgltf themselves.
 target_include_directories(ember SYSTEM PRIVATE ${stb_SOURCE_DIR} ${cgltf_SOURCE_DIR})

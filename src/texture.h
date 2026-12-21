@@ -6,7 +6,8 @@
 
 class Texture {
 public:
-    explicit Texture(const std::string& path);
+    // srgb is true for color images, which the GPU then converts to linear when sampling.
+    Texture(const std::string& path, bool srgb);
     // A 1 x 1 opaque texture, used when a material has no texture in a slot.
     Texture(unsigned char red, unsigned char green, unsigned char blue);
     ~Texture();

@@ -127,12 +127,26 @@ Model::Model(const std::string& path)
         throw std::runtime_error("Invalid glTF file " + path);
     }
 
+    // glTF stores base color and emissive images in sRGB; normal, metallic-roughness and occlusion images are linear data.
+    std::vector<bool> srgbImages(data->images_count, false);
+    for (cgltf_size i = 0; i < data->materials_count; ++i) {
+        const cgltf_texture* colorTextures[2] = {
+            data->materials[i].pbr_metallic_roughness.base_color_texture.texture,
+            data->materials[i].emissive_texture.texture,
+        };
+        for (const cgltf_texture* texture : colorTextures) {
+            if (texture != nullptr && texture->image != nullptr) {
+                srgbImages[static_cast<std::size_t>(texture->image - data->images)] = true;
+            }
+        }
+    }
+
     std::string folder = path.substr(0, path.find_last_of('/') + 1);
     for (cgltf_size i = 0; i < data->images_count; ++i) {
         if (data->images[i].uri == nullptr) {
             throw std::runtime_error("Images in " + path + " must be external files");
         }
-        m_textures.push_back(std::make_unique<Texture>(folder + data->images[i].uri));
+        m_textures.push_back(std::make_unique<Texture>(folder + data->images[i].uri, srgbImages[i]));
     }
 
     for (cgltf_size i = 0; i < data->materials_count; ++i) {

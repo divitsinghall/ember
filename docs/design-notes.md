@@ -22,7 +22,7 @@
 - Shader throws std::runtime_error carrying the compile or link log; the caller decides to exit. Uniform locations are looked up on every set call instead of cached, which is simpler and fine at this scale.
 - Texture loads RGBA8 through stb_image with mipmaps and repeat wrapping, without the vertical flip LearnOpenGL uses, because glTF UVs already start at the top-left. sRGB formats wait for gamma correction in FR7.
 - No move constructors: owners will hold these in std::unique_ptr, which avoids hand-written move operations that must null out the old GL handle.
-- Framebuffer is deferred to FR6, its first user.
+- Framebuffer is deferred to FR7, its first user.
 
 ## FR4 (part 1): glTF loading with base color
 
@@ -47,3 +47,10 @@
 - Ambient is LearnOpenGL's constant 0.03 times albedo, scaled by the occlusion texture; the emissive texture times its factor is added last. Image-based lighting would give real ambient reflections but is a P2 non-goal.
 - MASK materials discard below alphaCutoff; opaque materials use a cutoff of 0, which never discards, so the shader needs no alpha-mode flag. Face culling stays off, so double-sided leaves draw from both sides without extra state changes, and their back faces flip the normal (checked with gl_FrontFacing) as the glTF spec asks.
 - The 16 point lights sit at fixed positions in two rows along Sponza's nave. Light values stay in linear space without tonemapping until FR7, so the directional light uses an intensity of 3 to keep lit surfaces readable.
+
+## FR7: HDR, tonemapping and gamma correction
+
+- The scene renders into a Framebuffer with a GL_RGBA16F color texture and a depth renderbuffer, then a full-screen quad tonemaps it to the screen. Follows LearnOpenGL "Framebuffers" and "HDR"; the quad is an ordinary Mesh, so no new vertex buffer code.
+- Tonemapping is LearnOpenGL's exposure operator, 1 - exp(-color * exposure), with exposure fixed at 1 until the FR8 slider. Reinhard is simpler but has no exposure control; ACES-style curves look closer to film but are not in LearnOpenGL.
+- Gamma follows LearnOpenGL "Gamma Correction": base color and emissive images use GL_SRGB8_ALPHA8 so sampling returns linear values, and the tonemap shader encodes with pow(1 / 2.2). Enabling GL_FRAMEBUFFER_SRGB would use the exact sRGB curve, but whether the macOS window framebuffer supports it is not guaranteed, so the shader does it.
+- The HDR framebuffer is rebuilt when the window size changes, only after the zero-size check, so minimizing never creates a 0 x 0 framebuffer.

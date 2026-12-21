@@ -5,7 +5,7 @@
 
 #include <stdexcept>
 
-Texture::Texture(const std::string& path)
+Texture::Texture(const std::string& path, bool srgb)
 {
     // No vertical flip: glTF puts the UV origin at the top-left, which matches stb_image's first row.
     int width = 0;
@@ -16,9 +16,14 @@ Texture::Texture(const std::string& path)
         throw std::runtime_error("Failed to load texture " + path + ": " + stbi_failure_reason());
     }
 
+    GLint internalFormat = GL_RGBA8;
+    if (srgb) {
+        internalFormat = GL_SRGB8_ALPHA8;
+    }
+
     glGenTextures(1, &m_id);
     glBindTexture(GL_TEXTURE_2D, m_id);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+    glTexImage2D(GL_TEXTURE_2D, 0, internalFormat, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
     glGenerateMipmap(GL_TEXTURE_2D);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);

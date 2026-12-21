@@ -2,14 +2,18 @@
 #include <GLFW/glfw3.h>
 
 #include "camera.h"
+#include "framebuffer.h"
+#include "mesh.h"
 #include "model.h"
 #include "shader.h"
 
 #include <glm/glm.hpp>
 
 #include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <exception>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -48,15 +52,33 @@ static std::vector<PointLight> makePointLights()
     return lights;
 }
 
-static void runFrameLoop(GLFWwindow* window, const Shader& shader, const Model& model)
+// Covers the screen in clip space; the tonemap shader ignores the normal and tangent.
+static std::unique_ptr<Mesh> makeFullscreenQuad()
+{
+    std::vector<Vertex> vertices = {
+        Vertex{glm::vec3(-1.0f, -1.0f, 0.0f), glm::vec3(0.0f), glm::vec2(0.0f, 0.0f), glm::vec4(0.0f)},
+        Vertex{glm::vec3(1.0f, -1.0f, 0.0f), glm::vec3(0.0f), glm::vec2(1.0f, 0.0f), glm::vec4(0.0f)},
+        Vertex{glm::vec3(1.0f, 1.0f, 0.0f), glm::vec3(0.0f), glm::vec2(1.0f, 1.0f), glm::vec4(0.0f)},
+        Vertex{glm::vec3(-1.0f, 1.0f, 0.0f), glm::vec3(0.0f), glm::vec2(0.0f, 1.0f), glm::vec4(0.0f)},
+    };
+    std::vector<std::uint32_t> indices = {0, 1, 2, 0, 2, 3};
+    return std::make_unique<Mesh>(vertices, indices);
+}
+
+static void runFrameLoop(GLFWwindow* window, const Shader& pbrShader, const Shader& tonemapShader,
+                         const Model& model, const Mesh& fullscreenQuad)
 {
     const glm::vec3 lightDirection = glm::normalize(glm::vec3(-0.5f, -1.0f, -0.3f));
-    // A lit white surface reflects about 1/pi of the light, so an intensity of 3 keeps it near 1 without tonemapping.
+    // A lit white surface reflects about 1/pi of the incoming light, so an intensity of 3 makes it reflect about 1.
     const glm::vec3 lightColor = glm::vec3(3.0f);
     const std::vector<PointLight> pointLights = makePointLights();
+    const float exposure = 1.0f;
 
     Camera camera;
     double lastTime = glfwGetTime();
+    std::unique_ptr<Framebuffer> hdrBuffer;
+    int hdrWidth = 0;
+    int hdrHeight = 0;
 
     while (!glfwWindowShouldClose(window)) {
         double now = glfwGetTime();
@@ -72,28 +94,49 @@ static void runFrameLoop(GLFWwindow* window, const Shader& shader, const Model& 
             continue;
         }
 
+        // Placed after the zero-size check, so minimizing never builds a 0 x 0 framebuffer.
+        if (width != hdrWidth || height != hdrHeight) {
+            hdrBuffer = std::make_unique<Framebuffer>(width, height);
+            hdrWidth = width;
+            hdrHeight = height;
+        }
+
         camera.update(window, deltaTime);
         float aspect = static_cast<float>(width) / static_cast<float>(height);
-
         glViewport(0, 0, width, height);
+
+        hdrBuffer->bind();
+        glEnable(GL_DEPTH_TEST);
         glClearColor(0.1f, 0.12f, 0.15f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
-        shader.use();
-        shader.setMat4("view", camera.viewMatrix());
-        shader.setMat4("projection", camera.projectionMatrix(aspect));
-        shader.setVec3("lightDirection", lightDirection);
-        shader.setVec3("lightColor", lightColor);
-        shader.setVec3("cameraPosition", camera.position());
-        shader.setInt("pointLightCount", static_cast<int>(pointLights.size()));
+        pbrShader.use();
+        pbrShader.setMat4("view", camera.viewMatrix());
+        pbrShader.setMat4("projection", camera.projectionMatrix(aspect));
+        pbrShader.setVec3("lightDirection", lightDirection);
+        pbrShader.setVec3("lightColor", lightColor);
+        pbrShader.setVec3("cameraPosition", camera.position());
+        pbrShader.setInt("pointLightCount", static_cast<int>(pointLights.size()));
         for (std::size_t i = 0; i < pointLights.size(); ++i) {
             std::string prefix = "pointLights[" + std::to_string(i) + "]";
-            shader.setVec3(prefix + ".position", pointLights[i].position);
-            shader.setVec3(prefix + ".color", pointLights[i].color);
+            pbrShader.setVec3(prefix + ".position", pointLights[i].position);
+            pbrShader.setVec3(prefix + ".color", pointLights[i].color);
         }
-        model.draw(shader);
+        model.draw(pbrShader);
 #ifndef NDEBUG
         checkGlError("forward");
+#endif
+
+        // The quad covers every pixel, so the screen needs no clear and no depth test.
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        glDisable(GL_DEPTH_TEST);
+        tonemapShader.use();
+        tonemapShader.setInt("hdrTexture", 0);
+        tonemapShader.setFloat("exposure", exposure);
+        hdrBuffer->bindColorTexture(0);
+        fullscreenQuad.draw();
+#ifndef NDEBUG
+        checkGlError("tonemap");
 #endif
 
         glfwSwapBuffers(window);
@@ -136,14 +179,14 @@ int main(int argc, char** argv)
         return 1;
     }
 
-    glEnable(GL_DEPTH_TEST);
-
-    // The shader and model live inside the try block so their GL objects are freed before glfwTerminate.
+    // The shaders, model and quad live inside the try block so their GL objects are freed before glfwTerminate.
     int exitCode = 0;
     try {
-        Shader shader("shaders/pbr.vert", "shaders/pbr.frag");
+        Shader pbrShader("shaders/pbr.vert", "shaders/pbr.frag");
+        Shader tonemapShader("shaders/tonemap.vert", "shaders/tonemap.frag");
         Model model(modelPath);
-        runFrameLoop(window, shader, model);
+        std::unique_ptr<Mesh> fullscreenQuad = makeFullscreenQuad();
+        runFrameLoop(window, pbrShader, tonemapShader, model, *fullscreenQuad);
     } catch (const std::exception& error) {
         std::fprintf(stderr, "%s\n", error.what());
         exitCode = 1;
