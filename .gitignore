@@ -3,3 +3,4 @@ assets/models/
 .DS_Store
 .cursor/
 docs/PRD.md
+build-release/
