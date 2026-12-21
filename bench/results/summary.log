@@ -1,0 +1,105 @@
+== e1_shadow1024_run1 ==
+500 frames recorded, 0 skipped because a GPU timer result was not ready
+Meshes drawn: 45 of 103
+cpu_frame_ms   average    2.597 ms   p50    2.250 ms   p95    3.974 ms
+shadow_ms      average    0.301 ms   p50    0.300 ms   p95    0.325 ms
+forward_ms     average    1.364 ms   p50    1.352 ms   p95    1.466 ms
+tonemap_ms     average    0.026 ms   p50    0.024 ms   p95    0.046 ms
+== e1_shadow2048_run1 ==
+500 frames recorded, 0 skipped because a GPU timer result was not ready
+Meshes drawn: 45 of 103
+cpu_frame_ms   average    2.691 ms   p50    2.300 ms   p95    3.993 ms
+shadow_ms      average    0.469 ms   p50    0.468 ms   p95    0.518 ms
+forward_ms     average    1.255 ms   p50    1.247 ms   p95    1.311 ms
+tonemap_ms     average    0.025 ms   p50    0.025 ms   p95    0.038 ms
+== e1_shadow4096_run1 ==
+500 frames recorded, 0 skipped because a GPU timer result was not ready
+Meshes drawn: 45 of 103
+cpu_frame_ms   average    3.130 ms   p50    2.777 ms   p95    4.038 ms
+shadow_ms      average    0.900 ms   p50    0.901 ms   p95    0.921 ms
+forward_ms     average    1.274 ms   p50    1.248 ms   p95    1.366 ms
+tonemap_ms     average    0.040 ms   p50    0.039 ms   p95    0.050 ms
+== e1_shadow1024_run2 ==
+500 frames recorded, 0 skipped because a GPU timer result was not ready
+Meshes drawn: 45 of 103
+cpu_frame_ms   average    2.740 ms   p50    2.260 ms   p95    4.012 ms
+shadow_ms      average    0.337 ms   p50    0.334 ms   p95    0.373 ms
+forward_ms     average    1.354 ms   p50    1.350 ms   p95    1.460 ms
+tonemap_ms     average    0.038 ms   p50    0.038 ms   p95    0.044 ms
+== e1_shadow2048_run2 ==
+500 frames recorded, 0 skipped because a GPU timer result was not ready
+Meshes drawn: 45 of 103
+cpu_frame_ms   average    3.042 ms   p50    2.646 ms   p95    4.506 ms
+shadow_ms      average    0.489 ms   p50    0.487 ms   p95    0.599 ms
+forward_ms     average    1.263 ms   p50    1.247 ms   p95    1.336 ms
+tonemap_ms     average    0.037 ms   p50    0.037 ms   p95    0.043 ms
+== e1_shadow4096_run2 ==
+500 frames recorded, 0 skipped because a GPU timer result was not ready
+Meshes drawn: 45 of 103
+cpu_frame_ms   average    3.291 ms   p50    2.999 ms   p95    4.900 ms
+shadow_ms      average    0.909 ms   p50    0.910 ms   p95    0.989 ms
+forward_ms     average    1.267 ms   p50    1.246 ms   p95    1.356 ms
+tonemap_ms     average    0.043 ms   p50    0.040 ms   p95    0.078 ms
+== e1_shadow1024_run3 ==
+500 frames recorded, 0 skipped because a GPU timer result was not ready
+Meshes drawn: 45 of 103
+cpu_frame_ms   average    2.942 ms   p50    2.775 ms   p95    4.214 ms
+shadow_ms      average    0.350 ms   p50    0.335 ms   p95    0.539 ms
+forward_ms     average    1.335 ms   p50    1.333 ms   p95    1.436 ms
+tonemap_ms     average    0.035 ms   p50    0.036 ms   p95    0.042 ms
+== e1_shadow2048_run3 ==
+500 frames recorded, 0 skipped because a GPU timer result was not ready
+Meshes drawn: 45 of 103
+cpu_frame_ms   average    3.128 ms   p50    2.978 ms   p95    4.399 ms
+shadow_ms      average    0.495 ms   p50    0.489 ms   p95    0.628 ms
+forward_ms     average    1.262 ms   p50    1.246 ms   p95    1.317 ms
+tonemap_ms     average    0.037 ms   p50    0.037 ms   p95    0.043 ms
+== e1_shadow4096_run3 ==
+500 frames recorded, 0 skipped because a GPU timer result was not ready
+Meshes drawn: 45 of 103
+cpu_frame_ms   average    3.165 ms   p50    2.847 ms   p95    4.088 ms
+shadow_ms      average    0.902 ms   p50    0.903 ms   p95    0.919 ms
+forward_ms     average    1.275 ms   p50    1.249 ms   p95    1.364 ms
+tonemap_ms     average    0.042 ms   p50    0.040 ms   p95    0.055 ms
+== e2_cull_on_run1 ==
+500 frames recorded, 0 skipped because a GPU timer result was not ready
+Meshes drawn: 45 of 103
+cpu_frame_ms   average    3.016 ms   p50    2.433 ms   p95    4.198 ms
+shadow_ms      average    0.500 ms   p50    0.493 ms   p95    0.627 ms
+forward_ms     average    1.251 ms   p50    1.244 ms   p95    1.304 ms
+tonemap_ms     average    0.038 ms   p50    0.039 ms   p95    0.044 ms
+== e2_cull_off_run1 ==
+500 frames recorded, 0 skipped because a GPU timer result was not ready
+Meshes drawn: 103 of 103
+cpu_frame_ms   average    3.090 ms   p50    3.006 ms   p95    4.109 ms
+shadow_ms      average    0.482 ms   p50    0.460 ms   p95    0.678 ms
+forward_ms     average    1.369 ms   p50    1.363 ms   p95    1.504 ms
+tonemap_ms     average    0.037 ms   p50    0.037 ms   p95    0.042 ms
+== e2_cull_on_run2 ==
+500 frames recorded, 0 skipped because a GPU timer result was not ready
+Meshes drawn: 45 of 103
+cpu_frame_ms   average    2.959 ms   p50    2.879 ms   p95    4.106 ms
+shadow_ms      average    0.499 ms   p50    0.489 ms   p95    0.642 ms
+forward_ms     average    1.258 ms   p50    1.244 ms   p95    1.317 ms
+tonemap_ms     average    0.031 ms   p50    0.033 ms   p95    0.038 ms
+== e2_cull_off_run2 ==
+500 frames recorded, 0 skipped because a GPU timer result was not ready
+Meshes drawn: 103 of 103
+cpu_frame_ms   average    3.138 ms   p50    3.002 ms   p95    4.168 ms
+shadow_ms      average    0.475 ms   p50    0.464 ms   p95    0.653 ms
+forward_ms     average    1.386 ms   p50    1.383 ms   p95    1.521 ms
+tonemap_ms     average    0.038 ms   p50    0.037 ms   p95    0.045 ms
+== e2_cull_on_run3 ==
+500 frames recorded, 0 skipped because a GPU timer result was not ready
+Meshes drawn: 45 of 103
+cpu_frame_ms   average    3.128 ms   p50    2.976 ms   p95    4.502 ms
+shadow_ms      average    0.505 ms   p50    0.495 ms   p95    0.667 ms
+forward_ms     average    1.258 ms   p50    1.245 ms   p95    1.313 ms
+tonemap_ms     average    0.035 ms   p50    0.035 ms   p95    0.041 ms
+== e2_cull_off_run3 ==
+500 frames recorded, 0 skipped because a GPU timer result was not ready
+Meshes drawn: 103 of 103
+cpu_frame_ms   average    2.986 ms   p50    2.693 ms   p95    4.139 ms
+shadow_ms      average    0.466 ms   p50    0.452 ms   p95    0.598 ms
+forward_ms     average    1.385 ms   p50    1.385 ms   p95    1.506 ms
+tonemap_ms     average    0.038 ms   p50    0.039 ms   p95    0.046 ms
