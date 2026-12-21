@@ -31,10 +31,27 @@ FetchContent_Declare(cgltf
     GIT_REPOSITORY https://github.com/jkuhlmann/cgltf.git
     GIT_TAG v1.15
     GIT_SHALLOW TRUE)
-FetchContent_MakeAvailable(glfw glm stb cgltf)
+FetchContent_Declare(imgui
+    GIT_REPOSITORY https://github.com/ocornut/imgui.git
+    GIT_TAG v1.93.1
+    GIT_SHALLOW TRUE)
+FetchContent_MakeAvailable(glfw glm stb cgltf imgui)
 
 add_library(glad STATIC third_party/glad/src/glad.c)
 target_include_directories(glad PUBLIC third_party/glad/include)
+
+# Dear ImGui ships no CMake build, so its core and the GLFW and OpenGL 3 backends are listed here.
+add_library(imgui STATIC
+    ${imgui_SOURCE_DIR}/imgui.cpp
+    ${imgui_SOURCE_DIR}/imgui_draw.cpp
+    ${imgui_SOURCE_DIR}/imgui_tables.cpp
+    ${imgui_SOURCE_DIR}/imgui_widgets.cpp
+    ${imgui_SOURCE_DIR}/backends/imgui_impl_glfw.cpp
+    ${imgui_SOURCE_DIR}/backends/imgui_impl_opengl3.cpp)
+# SYSTEM keeps -Wall -Wextra from reporting warnings inside the ImGui headers.
+target_include_directories(imgui SYSTEM PUBLIC ${imgui_SOURCE_DIR} ${imgui_SOURCE_DIR}/backends)
+# The GLFW backend only needs GLFW's headers; ember links GLFW itself, and linking it twice makes the macOS linker warn.
+target_include_directories(imgui PRIVATE ${glfw_SOURCE_DIR}/include)
 
 add_executable(ember
     src/main.cpp
@@ -44,8 +61,9 @@ add_executable(ember
     src/mesh.cpp
     src/model.cpp
     src/framebuffer.cpp
-    src/renderer.cpp)
-target_link_libraries(ember PRIVATE glad glfw glm::glm)
+    src/renderer.cpp
+    src/ui.cpp)
+target_link_libraries(ember PRIVATE glad glfw glm::glm imgui)
 # SYSTEM keeps -Wall -Wextra from reporting warnings inside stb_image and cgltf themselves.
 target_include_directories(ember SYSTEM PRIVATE ${stb_SOURCE_DIR} ${cgltf_SOURCE_DIR})
 

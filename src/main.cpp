@@ -4,14 +4,16 @@
 #include "camera.h"
 #include "model.h"
 #include "renderer.h"
+#include "ui.h"
 
 #include <cstdio>
 #include <exception>
 #include <string>
 
-static void runFrameLoop(GLFWwindow* window, Renderer& renderer, const Model& model)
+static void runFrameLoop(GLFWwindow* window, Renderer& renderer, Ui& ui, const Model& model)
 {
     Camera camera;
+    RenderSettings settings;
     double lastTime = glfwGetTime();
 
     while (!glfwWindowShouldClose(window)) {
@@ -28,8 +30,14 @@ static void runFrameLoop(GLFWwindow* window, Renderer& renderer, const Model& mo
             continue;
         }
 
-        camera.update(window, deltaTime);
-        renderer.render(model, camera, width, height);
+        if (!ui.wantsInput()) {
+            camera.update(window, deltaTime);
+        }
+        renderer.render(model, camera, settings, width, height);
+        ui.draw(settings);
+#ifndef NDEBUG
+        checkGlError("ui");
+#endif
 
         glfwSwapBuffers(window);
         glfwPollEvents();
@@ -71,12 +79,13 @@ int main(int argc, char** argv)
         return 1;
     }
 
-    // The renderer and model live inside the try block so their GL objects are freed before glfwTerminate.
+    // The renderer, model and UI live inside the try block so their GL objects are freed before glfwTerminate.
     int exitCode = 0;
     try {
         Renderer renderer;
         Model model(modelPath);
-        runFrameLoop(window, renderer, model);
+        Ui ui(window);
+        runFrameLoop(window, renderer, ui, model);
     } catch (const std::exception& error) {
         std::fprintf(stderr, "%s\n", error.what());
         exitCode = 1;

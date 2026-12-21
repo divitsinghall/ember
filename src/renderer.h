@@ -11,17 +11,40 @@
 #include <memory>
 #include <vector>
 
+// Matches MAX_POINT_LIGHTS in shaders/pbr.frag.
+constexpr int maxPointLights = 16;
+
 struct PointLight {
     glm::vec3 position;
     glm::vec3 color;
 };
+
+// Everything the settings panel can change.
+struct RenderSettings {
+    // Degrees. Azimuth turns around +Y starting at +X toward +Z; elevation is the angle above the horizon.
+    float lightAzimuth = 31.0f;
+    float lightElevation = 60.0f;
+    glm::vec3 lightColor = glm::vec3(1.0f);
+    // A lit white surface reflects about 1/pi of the incoming light, so an intensity of 3 makes it reflect about 1.
+    float lightIntensity = 3.0f;
+    float exposure = 1.0f;
+    int pointLightCount = maxPointLights;
+    // In light-space depth units. Depth range and texel size both scale with the model's radius, so one value suits both models.
+    float shadowBias = 0.005f;
+    bool shadowsEnabled = true;
+};
+
+#ifndef NDEBUG
+// Prints every pending GL error together with the pass it followed.
+void checkGlError(const char* passName);
+#endif
 
 class Renderer {
 public:
     Renderer();
 
     // width and height are the window's framebuffer size in pixels and must be non-zero.
-    void render(const Model& model, const Camera& camera, int width, int height);
+    void render(const Model& model, const Camera& camera, const RenderSettings& settings, int width, int height);
 
 private:
     Shader m_shadowShader;

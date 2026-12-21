@@ -30,6 +30,7 @@ uniform vec3 lightDirection;
 uniform vec3 lightColor;
 uniform PointLight pointLights[MAX_POINT_LIGHTS];
 uniform int pointLightCount;
+uniform bool shadowsEnabled;
 uniform sampler2D shadowMap;
 uniform float shadowBias;
 
@@ -134,7 +135,10 @@ void main()
     vec3 f0 = mix(vec3(0.04), albedo, metallic);
 
     // The bias uses the surface normal, not the normal-mapped one, because the shadow map only knows the geometry.
-    float shadow = shadowAmount(normalize(vTbn[2]), -lightDirection);
+    float shadow = 0.0;
+    if (shadowsEnabled) {
+        shadow = shadowAmount(normalize(vTbn[2]), -lightDirection);
+    }
     vec3 color = shade(n, v, -lightDirection, lightColor, albedo, metallic, roughness, f0) * (1.0 - shadow);
     for (int i = 0; i < pointLightCount; ++i) {
         vec3 toLight = pointLights[i].position - vWorldPosition;

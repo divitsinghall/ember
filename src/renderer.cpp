@@ -3,21 +3,16 @@
 #include <glad/glad.h>
 #include <glm/gtc/matrix_transform.hpp>
 
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <string>
 
-static const glm::vec3 lightDirection = glm::normalize(glm::vec3(-0.5f, -1.0f, -0.3f));
-// A lit white surface reflects about 1/pi of the incoming light, so an intensity of 3 makes it reflect about 1.
-static const glm::vec3 lightColor = glm::vec3(3.0f);
-static const float exposure = 1.0f;
 static const int shadowMapSize = 2048;
-// In light-space depth units. Depth range and texel size both scale with the model's radius, so one value suits both models.
-static const float shadowBias = 0.005f;
 
 #ifndef NDEBUG
-static void checkGlError(const char* passName)
+void checkGlError(const char* passName)
 {
     GLenum error = glGetError();
     while (error != GL_NO_ERROR) {
@@ -38,7 +33,7 @@ static std::vector<PointLight> makePointLights()
     };
 
     std::vector<PointLight> lights;
-    for (int i = 0; i < 8; ++i) {
+    for (int i = 0; i < maxPointLights / 2; ++i) {
         float x = -10.5f + 3.0f * static_cast<float>(i);
         lights.push_back(PointLight{glm::vec3(x, 1.0f, -1.5f), colors[i % 4]});
         lights.push_back(PointLight{glm::vec3(x, 1.0f, 1.5f), colors[(i + 2) % 4]});
@@ -61,14 +56,31 @@ static std::unique_ptr<Mesh> makeFullscreenQuad()
 
 // LearnOpenGL "Shadow Mapping" uses a hand-picked orthographic box; fitting it around the model's
 // bounding sphere covers any model, from the 2 m helmet to the 30 m Sponza, without per-model constants.
-static glm::mat4 lightSpaceMatrix(const Model& model)
+static glm::mat4 lightSpaceMatrix(const Model& model, glm::vec3 direction)
 {
     glm::vec3 center = model.boundsCenter();
     float radius = model.boundsRadius();
-    glm::vec3 eye = center - lightDirection * radius;
-    glm::mat4 view = glm::lookAt(eye, center, glm::vec3(0.0f, 1.0f, 0.0f));
+    glm::vec3 eye = center - direction * radius;
+
+    // lookAt cannot build a view that looks along its own up vector, which happens at 90 degrees elevation.
+    glm::vec3 up = glm::vec3(0.0f, 1.0f, 0.0f);
+    if (std::abs(direction.y) > 0.99f) {
+        up = glm::vec3(0.0f, 0.0f, 1.0f);
+    }
+    glm::mat4 view = glm::lookAt(eye, center, up);
     glm::mat4 projection = glm::ortho(-radius, radius, -radius, radius, 0.0f, 2.0f * radius);
     return projection * view;
+}
+
+// The direction the light travels, from the sky toward the scene.
+static glm::vec3 lightDirection(const RenderSettings& settings)
+{
+    float azimuth = glm::radians(settings.lightAzimuth);
+    float elevation = glm::radians(settings.lightElevation);
+    glm::vec3 towardLight = glm::vec3(std::cos(elevation) * std::cos(azimuth),
+                                      std::sin(elevation),
+                                      std::cos(elevation) * std::sin(azimuth));
+    return -towardLight;
 }
 
 Renderer::Renderer()
@@ -81,7 +93,7 @@ Renderer::Renderer()
 {
 }
 
-void Renderer::render(const Model& model, const Camera& camera, int width, int height)
+void Renderer::render(const Model& model, const Camera& camera, const RenderSettings& settings, int width, int height)
 {
     // main skips frames while minimized, so this never builds a 0 x 0 framebuffer.
     if (width != m_hdrWidth || height != m_hdrHeight) {
@@ -90,18 +102,21 @@ void Renderer::render(const Model& model, const Camera& camera, int width, int h
         m_hdrHeight = height;
     }
 
-    glm::mat4 lightSpace = lightSpaceMatrix(model);
+    glm::vec3 direction = lightDirection(settings);
+    glm::mat4 lightSpace = lightSpaceMatrix(model, direction);
 
-    m_shadowMap.bind();
-    glViewport(0, 0, shadowMapSize, shadowMapSize);
-    glEnable(GL_DEPTH_TEST);
-    glClear(GL_DEPTH_BUFFER_BIT);
-    m_shadowShader.use();
-    m_shadowShader.setMat4("lightSpaceMatrix", lightSpace);
-    model.draw(m_shadowShader);
+    if (settings.shadowsEnabled) {
+        m_shadowMap.bind();
+        glViewport(0, 0, shadowMapSize, shadowMapSize);
+        glEnable(GL_DEPTH_TEST);
+        glClear(GL_DEPTH_BUFFER_BIT);
+        m_shadowShader.use();
+        m_shadowShader.setMat4("lightSpaceMatrix", lightSpace);
+        model.draw(m_shadowShader);
 #ifndef NDEBUG
-    checkGlError("shadow");
+        checkGlError("shadow");
 #endif
+    }
 
     float aspect = static_cast<float>(width) / static_cast<float>(height);
     glViewport(0, 0, width, height);
@@ -114,17 +129,18 @@ void Renderer::render(const Model& model, const Camera& camera, int width, int h
     m_pbrShader.use();
     m_pbrShader.setMat4("view", camera.viewMatrix());
     m_pbrShader.setMat4("projection", camera.projectionMatrix(aspect));
-    m_pbrShader.setVec3("lightDirection", lightDirection);
-    m_pbrShader.setVec3("lightColor", lightColor);
+    m_pbrShader.setVec3("lightDirection", direction);
+    m_pbrShader.setVec3("lightColor", settings.lightColor * settings.lightIntensity);
     m_pbrShader.setVec3("cameraPosition", camera.position());
-    m_pbrShader.setInt("pointLightCount", static_cast<int>(m_pointLights.size()));
-    for (std::size_t i = 0; i < m_pointLights.size(); ++i) {
+    m_pbrShader.setInt("pointLightCount", settings.pointLightCount);
+    for (int i = 0; i < settings.pointLightCount; ++i) {
         std::string prefix = "pointLights[" + std::to_string(i) + "]";
-        m_pbrShader.setVec3(prefix + ".position", m_pointLights[i].position);
-        m_pbrShader.setVec3(prefix + ".color", m_pointLights[i].color);
+        m_pbrShader.setVec3(prefix + ".position", m_pointLights[static_cast<std::size_t>(i)].position);
+        m_pbrShader.setVec3(prefix + ".color", m_pointLights[static_cast<std::size_t>(i)].color);
     }
+    m_pbrShader.setInt("shadowsEnabled", static_cast<int>(settings.shadowsEnabled));
     m_pbrShader.setMat4("lightSpaceMatrix", lightSpace);
-    m_pbrShader.setFloat("shadowBias", shadowBias);
+    m_pbrShader.setFloat("shadowBias", settings.shadowBias);
     // Units 0 to 4 hold the material textures that Model::draw binds.
     m_pbrShader.setInt("shadowMap", 5);
     m_shadowMap.bindDepthTexture(5);
@@ -138,7 +154,7 @@ void Renderer::render(const Model& model, const Camera& camera, int width, int h
     glDisable(GL_DEPTH_TEST);
     m_tonemapShader.use();
     m_tonemapShader.setInt("hdrTexture", 0);
-    m_tonemapShader.setFloat("exposure", exposure);
+    m_tonemapShader.setFloat("exposure", settings.exposure);
     m_hdrBuffer->bindColorTexture(0);
     m_fullscreenQuad->draw();
 #ifndef NDEBUG

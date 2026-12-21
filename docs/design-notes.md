@@ -62,3 +62,11 @@
 - The orthographic light box is fitted to the model's bounding sphere, built from each primitive's POSITION min and max. Fitting to the camera frustum (or cascaded shadows) gives sharper shadows when zoomed in but is a P2 stretch item.
 - PCF uses a sampler2D and a loop as in the chapter. A sampler2DShadow with hardware comparison would filter each tap for free, but it is one more GL concept for the same 3 x 3 kernel.
 - The shadow pass reuses Model::draw with a shader that discards below alphaCutoff, so plant leaves cast leaf-shaped shadows.
+
+## FR8: ImGui settings panel
+
+- Dear ImGui with its GLFW and OpenGL 3 backends, set up as in the ImGui example_glfw_opengl3 sample. A Ui class creates the context in its constructor and shuts it down in its destructor, like the GL classes. ImGui has no CMake build, so its sources are listed in CMakeLists.txt.
+- All editable values sit in one plain RenderSettings struct that main owns, the panel edits, and Renderer::render reads. A settings manager or observer callbacks would add structure for no gain at this size.
+- The light direction is two sliders, azimuth and elevation, so it can never be a zero vector or point upward. A free xyz slider would need normalizing and a guard. Color and intensity are separate because a color picker stops at 1 while lighting is HDR.
+- At 90 degrees elevation the light looks along world up, which lookAt cannot handle, so the light view switches its up vector to +Z when the direction is nearly vertical.
+- Turning shadows off skips the shadow pass entirely instead of only ignoring its result. Sliders use AlwaysClamp so Ctrl+Click input cannot push the point light count past the shader's array of 16. The camera ignores input while ImGui wants the mouse or keyboard.
