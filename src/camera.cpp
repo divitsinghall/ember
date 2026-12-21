@@ -8,6 +8,29 @@
 static const glm::vec3 worldUp = glm::vec3(0.0f, 1.0f, 0.0f);
 static const float moveSpeed = 3.0f;
 static const float mouseSensitivity = 0.1f;
+static const float fovYDegrees = 60.0f;
+static const float nearPlane = 0.1f;
+static const float farPlane = 100.0f;
+
+static Plane makePlane(glm::vec3 point, glm::vec3 normal)
+{
+    glm::vec3 unitNormal = glm::normalize(normal);
+    return Plane{unitNormal, glm::dot(unitNormal, point)};
+}
+
+bool isBoxInFrustum(const Frustum& frustum, glm::vec3 center, glm::vec3 extents)
+{
+    for (const Plane& plane : frustum.planes) {
+        // Half the box's thickness measured along the plane normal.
+        float radius = extents.x * std::abs(plane.normal.x) + extents.y * std::abs(plane.normal.y) +
+                       extents.z * std::abs(plane.normal.z);
+        float centerDistance = glm::dot(plane.normal, center) - plane.distance;
+        if (centerDistance < -radius) {
+            return false;
+        }
+    }
+    return true;
+}
 
 Camera::Camera(glm::vec3 position, float yaw, float pitch)
     : m_position(position)
@@ -62,7 +85,28 @@ glm::mat4 Camera::viewMatrix() const
 
 glm::mat4 Camera::projectionMatrix(float aspect) const
 {
-    return glm::perspective(glm::radians(60.0f), aspect, 0.1f, 100.0f);
+    return glm::perspective(glm::radians(fovYDegrees), aspect, nearPlane, farPlane);
+}
+
+// LearnOpenGL "Frustum Culling": the side planes pass through the camera and each contains one
+// edge of the far rectangle, so their normals come from cross products with that edge.
+Frustum Camera::frustum(float aspect) const
+{
+    glm::vec3 forward = front();
+    glm::vec3 right = glm::normalize(glm::cross(forward, worldUp));
+    glm::vec3 up = glm::cross(right, forward);
+    float halfHeight = farPlane * std::tan(glm::radians(fovYDegrees) * 0.5f);
+    float halfWidth = halfHeight * aspect;
+    glm::vec3 toFar = farPlane * forward;
+
+    Frustum result;
+    result.planes[0] = makePlane(m_position + nearPlane * forward, forward);
+    result.planes[1] = makePlane(m_position + toFar, -forward);
+    result.planes[2] = makePlane(m_position, glm::cross(toFar - right * halfWidth, up));
+    result.planes[3] = makePlane(m_position, glm::cross(up, toFar + right * halfWidth));
+    result.planes[4] = makePlane(m_position, glm::cross(right, toFar - up * halfHeight));
+    result.planes[5] = makePlane(m_position, glm::cross(toFar + up * halfHeight, right));
+    return result;
 }
 
 glm::vec3 Camera::position() const

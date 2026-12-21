@@ -1,5 +1,7 @@
 #include "model.h"
 
+#include "camera.h"
+
 #define CGLTF_IMPLEMENTATION
 #include <cgltf.h>
 #include <glm/gtc/type_ptr.hpp>
@@ -192,7 +194,6 @@ Model::Model(const std::string& path)
                 throw std::runtime_error("A primitive in " + path + " has no material");
             }
             std::size_t materialIndex = static_cast<std::size_t>(primitive.material - data->materials);
-            m_drawItems.push_back(DrawItem{loadMesh(primitive), transform, &m_materials[materialIndex]});
 
             // glTF requires min and max on POSITION, so the box comes from the accessor, not from every vertex.
             const cgltf_accessor* position = cgltf_find_accessor(&primitive, cgltf_attribute_type_position, 0);
@@ -203,6 +204,8 @@ Model::Model(const std::string& path)
             glm::vec3 localMax = glm::make_vec3(position->max);
 
             // All 8 corners, because a rotated box's extremes can be any of its corners.
+            glm::vec3 itemMin = glm::vec3(std::numeric_limits<float>::max());
+            glm::vec3 itemMax = glm::vec3(-std::numeric_limits<float>::max());
             for (int corner = 0; corner < 8; ++corner) {
                 glm::vec3 point = localMin;
                 if ((corner & 1) != 0) {
@@ -215,9 +218,15 @@ Model::Model(const std::string& path)
                     point.z = localMax.z;
                 }
                 glm::vec3 worldPoint = glm::vec3(transform * glm::vec4(point, 1.0f));
-                boundsMin = glm::min(boundsMin, worldPoint);
-                boundsMax = glm::max(boundsMax, worldPoint);
+                itemMin = glm::min(itemMin, worldPoint);
+                itemMax = glm::max(itemMax, worldPoint);
             }
+            boundsMin = glm::min(boundsMin, itemMin);
+            boundsMax = glm::max(boundsMax, itemMax);
+
+            glm::vec3 center = 0.5f * (itemMin + itemMax);
+            glm::vec3 extents = 0.5f * (itemMax - itemMin);
+            m_drawItems.push_back(DrawItem{loadMesh(primitive), transform, &m_materials[materialIndex], center, extents});
         }
     }
 
@@ -235,7 +244,12 @@ float Model::boundsRadius() const
     return m_boundsRadius;
 }
 
-void Model::draw(const Shader& shader) const
+int Model::meshCount() const
+{
+    return static_cast<int>(m_drawItems.size());
+}
+
+int Model::draw(const Shader& shader, const Frustum* frustum) const
 {
     shader.setInt("baseColorTexture", 0);
     shader.setInt("metallicRoughnessTexture", 1);
@@ -243,7 +257,12 @@ void Model::draw(const Shader& shader) const
     shader.setInt("occlusionTexture", 3);
     shader.setInt("emissiveTexture", 4);
 
+    int drawn = 0;
     for (const DrawItem& item : m_drawItems) {
+        if (frustum != nullptr && !isBoxInFrustum(*frustum, item.boundsCenter, item.boundsExtents)) {
+            continue;
+        }
+
         const Material& material = *item.material;
         material.baseColor->bind(0);
         material.metallicRoughness->bind(1);
@@ -258,5 +277,7 @@ void Model::draw(const Shader& shader) const
         shader.setInt("doubleSided", static_cast<int>(material.doubleSided));
         shader.setMat4("model", item.transform);
         item.mesh->draw();
+        ++drawn;
     }
+    return drawn;
 }

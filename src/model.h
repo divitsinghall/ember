@@ -10,11 +10,15 @@
 #include <string>
 #include <vector>
 
+struct Frustum;
+
 class Model {
 public:
     explicit Model(const std::string& path);
 
-    void draw(const Shader& shader) const;
+    // Skips meshes whose bounding box is outside frustum, unless frustum is null. Returns how many meshes were drawn.
+    int draw(const Shader& shader, const Frustum* frustum) const;
+    int meshCount() const;
     // World-space bounding sphere of every drawn primitive.
     glm::vec3 boundsCenter() const;
     float boundsRadius() const;
@@ -38,6 +42,9 @@ private:
         std::unique_ptr<Mesh> mesh;
         glm::mat4 transform;
         const Material* material;
+        // World-space axis-aligned bounding box. The scene never moves, so it is computed once at load.
+        glm::vec3 boundsCenter;
+        glm::vec3 boundsExtents;
     };
 
     // Stand in for missing textures; the glTF factors then give the final value.

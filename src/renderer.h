@@ -33,6 +33,7 @@ struct RenderSettings {
     // In light-space depth units. Depth range and texel size both scale with the model's radius, so one value suits both models.
     float shadowBias = 0.007f;
     bool shadowsEnabled = true;
+    bool cullingEnabled = true;
 };
 
 #ifndef NDEBUG
@@ -46,7 +47,8 @@ public:
     explicit Renderer(int shadowMapSize);
 
     // width and height are the window's framebuffer size in pixels and must be non-zero.
-    void render(const Model& model, const Camera& camera, const RenderSettings& settings, GpuTimer& timer, int width, int height);
+    // Returns how many meshes the forward pass drew after frustum culling.
+    int render(const Model& model, const Camera& camera, const RenderSettings& settings, GpuTimer& timer, int width, int height);
 
 private:
     Shader m_shadowShader;

@@ -30,7 +30,7 @@ bool Ui::wantsInput() const
     return io.WantCaptureMouse || io.WantCaptureKeyboard;
 }
 
-void Ui::draw(RenderSettings& settings, const GpuTimer& timer, float cpuFrameMs)
+void Ui::draw(RenderSettings& settings, const GpuTimer& timer, float cpuFrameMs, int meshesDrawn, int meshCount)
 {
     const char* passNames[GpuPassCount] = {"Shadow", "Forward", "Tonemap", "UI"};
 
@@ -52,6 +52,8 @@ void Ui::draw(RenderSettings& settings, const GpuTimer& timer, float cpuFrameMs)
     ImGui::SliderInt("Point lights", &settings.pointLightCount, 0, maxPointLights, "%d", clamp);
     ImGui::Checkbox("Shadows", &settings.shadowsEnabled);
     ImGui::SliderFloat("Shadow bias", &settings.shadowBias, 0.0f, 0.02f, "%.4f", clamp);
+    ImGui::Checkbox("Frustum culling", &settings.cullingEnabled);
+    ImGui::Text("Meshes: %d drawn, %d culled", meshesDrawn, meshCount - meshesDrawn);
 
     ImGui::SeparatorText("Timings");
     ImGui::Text("CPU frame: %.2f ms", cpuFrameMs);

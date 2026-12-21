@@ -84,3 +84,10 @@
 - The window is 1920 x 1080 with the Retina framebuffer off and vsync off (glfwSwapInterval(0)), and the run stops with an error if the framebuffer is not exactly 1920 x 1080, rather than measuring at the wrong resolution. ImGui is not drawn, so the UI pass is not in the CSV.
 - A frame is recorded only when GpuTimer::endFrame reports every result was ready, because a stale result repeats an older frame's value. The run gives up after 10 x N frames past the warmup. Blocking on GL_QUERY_RESULT would record every frame but stall the CPU and change the CPU frame time being measured.
 - The CSV header has the GPU from GL_RENDERER, the OS name from a compile-time platform check and the date. The OS version is not included, because getting it needs a different API on each platform.
+
+## FR11: Frustum culling
+
+- Follows the LearnOpenGL guest article "Frustum Culling": six planes built from the camera's position, axes, field of view, near and far, and a box-against-plane test that projects the box's extents onto each plane normal. The article's plane names do not match the sides they cut, so here the planes are an unnamed array of six with normals checked to point inward.
+- Each mesh keeps a world-space axis-aligned box computed at load from its POSITION min and max and its node matrix. The article transforms the box every frame to support moving objects; the scene is static, so once is enough.
+- Only the forward pass is culled. The shadow pass draws everything, because a mesh behind the camera can still cast a shadow into view. Culling the shadow pass against the light's box would be correct but saves nothing, since that box already contains the whole model.
+- Extracting the planes from the projection-view matrix (Gribb and Hartmann) is less code but not the article's method. A bounding sphere test would be simpler still but culls less for Sponza's long, thin meshes.

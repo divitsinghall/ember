@@ -89,9 +89,9 @@ static void runFrameLoop(GLFWwindow* window, Renderer& renderer, Ui& ui, const M
         if (!ui.wantsInput()) {
             camera.update(window, deltaTime);
         }
-        renderer.render(model, camera, settings, timer, width, height);
+        int meshesDrawn = renderer.render(model, camera, settings, timer, width, height);
         timer.begin(GpuPassUi);
-        ui.draw(settings, timer, deltaTime * 1000.0f);
+        ui.draw(settings, timer, deltaTime * 1000.0f, meshesDrawn, model.meshCount());
         timer.end();
 #ifndef NDEBUG
         checkGlError("ui");

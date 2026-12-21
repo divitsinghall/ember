@@ -92,7 +92,7 @@ Renderer::Renderer(int shadowMapSize)
 {
 }
 
-void Renderer::render(const Model& model, const Camera& camera, const RenderSettings& settings, GpuTimer& timer, int width, int height)
+int Renderer::render(const Model& model, const Camera& camera, const RenderSettings& settings, GpuTimer& timer, int width, int height)
 {
     // main skips frames while minimized, so this never builds a 0 x 0 framebuffer.
     if (width != m_hdrWidth || height != m_hdrHeight) {
@@ -112,7 +112,8 @@ void Renderer::render(const Model& model, const Camera& camera, const RenderSett
         glClear(GL_DEPTH_BUFFER_BIT);
         m_shadowShader.use();
         m_shadowShader.setMat4("lightSpaceMatrix", lightSpace);
-        model.draw(m_shadowShader);
+        // Not culled against the camera: meshes outside the view can still cast shadows into it.
+        model.draw(m_shadowShader, nullptr);
         timer.end();
 #ifndef NDEBUG
         checkGlError("shadow");
@@ -146,7 +147,12 @@ void Renderer::render(const Model& model, const Camera& camera, const RenderSett
     // Units 0 to 4 hold the material textures that Model::draw binds.
     m_pbrShader.setInt("shadowMap", 5);
     m_shadowMap.bindDepthTexture(5);
-    model.draw(m_pbrShader);
+    Frustum frustum = camera.frustum(aspect);
+    const Frustum* cullFrustum = nullptr;
+    if (settings.cullingEnabled) {
+        cullFrustum = &frustum;
+    }
+    int meshesDrawn = model.draw(m_pbrShader, cullFrustum);
     timer.end();
 #ifndef NDEBUG
     checkGlError("forward");
@@ -165,4 +171,5 @@ void Renderer::render(const Model& model, const Camera& camera, const RenderSett
 #ifndef NDEBUG
     checkGlError("tonemap");
 #endif
+    return meshesDrawn;
 }
