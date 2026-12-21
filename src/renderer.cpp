@@ -1,0 +1,111 @@
+#include "renderer.h"
+
+#include <glad/glad.h>
+
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <string>
+
+static const glm::vec3 lightDirection = glm::normalize(glm::vec3(-0.5f, -1.0f, -0.3f));
+// A lit white surface reflects about 1/pi of the incoming light, so an intensity of 3 makes it reflect about 1.
+static const glm::vec3 lightColor = glm::vec3(3.0f);
+static const float exposure = 1.0f;
+
+#ifndef NDEBUG
+static void checkGlError(const char* passName)
+{
+    GLenum error = glGetError();
+    while (error != GL_NO_ERROR) {
+        std::fprintf(stderr, "GL error 0x%04X after pass '%s'\n", error, passName);
+        error = glGetError();
+    }
+}
+#endif
+
+// Two rows of eight along Sponza's nave, 1 m above the floor. The four lights at x = +-1.5 also light the helmet at the origin.
+static std::vector<PointLight> makePointLights()
+{
+    const glm::vec3 colors[4] = {
+        glm::vec3(4.0f, 3.0f, 2.0f),
+        glm::vec3(2.0f, 3.0f, 4.0f),
+        glm::vec3(4.0f, 2.0f, 2.0f),
+        glm::vec3(2.0f, 4.0f, 2.0f),
+    };
+
+    std::vector<PointLight> lights;
+    for (int i = 0; i < 8; ++i) {
+        float x = -10.5f + 3.0f * static_cast<float>(i);
+        lights.push_back(PointLight{glm::vec3(x, 1.0f, -1.5f), colors[i % 4]});
+        lights.push_back(PointLight{glm::vec3(x, 1.0f, 1.5f), colors[(i + 2) % 4]});
+    }
+    return lights;
+}
+
+// Covers the screen in clip space; the tonemap shader ignores the normal and tangent.
+static std::unique_ptr<Mesh> makeFullscreenQuad()
+{
+    std::vector<Vertex> vertices = {
+        Vertex{glm::vec3(-1.0f, -1.0f, 0.0f), glm::vec3(0.0f), glm::vec2(0.0f, 0.0f), glm::vec4(0.0f)},
+        Vertex{glm::vec3(1.0f, -1.0f, 0.0f), glm::vec3(0.0f), glm::vec2(1.0f, 0.0f), glm::vec4(0.0f)},
+        Vertex{glm::vec3(1.0f, 1.0f, 0.0f), glm::vec3(0.0f), glm::vec2(1.0f, 1.0f), glm::vec4(0.0f)},
+        Vertex{glm::vec3(-1.0f, 1.0f, 0.0f), glm::vec3(0.0f), glm::vec2(0.0f, 1.0f), glm::vec4(0.0f)},
+    };
+    std::vector<std::uint32_t> indices = {0, 1, 2, 0, 2, 3};
+    return std::make_unique<Mesh>(vertices, indices);
+}
+
+Renderer::Renderer()
+    : m_pbrShader("shaders/pbr.vert", "shaders/pbr.frag")
+    , m_tonemapShader("shaders/tonemap.vert", "shaders/tonemap.frag")
+    , m_fullscreenQuad(makeFullscreenQuad())
+    , m_pointLights(makePointLights())
+{
+}
+
+void Renderer::render(const Model& model, const Camera& camera, int width, int height)
+{
+    // main skips frames while minimized, so this never builds a 0 x 0 framebuffer.
+    if (width != m_hdrWidth || height != m_hdrHeight) {
+        m_hdrBuffer = std::make_unique<Framebuffer>(width, height);
+        m_hdrWidth = width;
+        m_hdrHeight = height;
+    }
+
+    float aspect = static_cast<float>(width) / static_cast<float>(height);
+    glViewport(0, 0, width, height);
+
+    m_hdrBuffer->bind();
+    glEnable(GL_DEPTH_TEST);
+    glClearColor(0.1f, 0.12f, 0.15f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+
+    m_pbrShader.use();
+    m_pbrShader.setMat4("view", camera.viewMatrix());
+    m_pbrShader.setMat4("projection", camera.projectionMatrix(aspect));
+    m_pbrShader.setVec3("lightDirection", lightDirection);
+    m_pbrShader.setVec3("lightColor", lightColor);
+    m_pbrShader.setVec3("cameraPosition", camera.position());
+    m_pbrShader.setInt("pointLightCount", static_cast<int>(m_pointLights.size()));
+    for (std::size_t i = 0; i < m_pointLights.size(); ++i) {
+        std::string prefix = "pointLights[" + std::to_string(i) + "]";
+        m_pbrShader.setVec3(prefix + ".position", m_pointLights[i].position);
+        m_pbrShader.setVec3(prefix + ".color", m_pointLights[i].color);
+    }
+    model.draw(m_pbrShader);
+#ifndef NDEBUG
+    checkGlError("forward");
+#endif
+
+    // The quad covers every pixel, so the screen needs no clear and no depth test.
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glDisable(GL_DEPTH_TEST);
+    m_tonemapShader.use();
+    m_tonemapShader.setInt("hdrTexture", 0);
+    m_tonemapShader.setFloat("exposure", exposure);
+    m_hdrBuffer->bindColorTexture(0);
+    m_fullscreenQuad->draw();
+#ifndef NDEBUG
+    checkGlError("tonemap");
+#endif
+}
