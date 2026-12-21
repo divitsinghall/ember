@@ -61,6 +61,7 @@ add_executable(ember
     src/mesh.cpp
     src/model.cpp
     src/framebuffer.cpp
+    src/gpu_timer.cpp
     src/renderer.cpp
     src/ui.cpp)
 target_link_libraries(ember PRIVATE glad glfw glm::glm imgui)

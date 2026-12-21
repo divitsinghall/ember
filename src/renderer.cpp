@@ -93,7 +93,7 @@ Renderer::Renderer()
 {
 }
 
-void Renderer::render(const Model& model, const Camera& camera, const RenderSettings& settings, int width, int height)
+void Renderer::render(const Model& model, const Camera& camera, const RenderSettings& settings, GpuTimer& timer, int width, int height)
 {
     // main skips frames while minimized, so this never builds a 0 x 0 framebuffer.
     if (width != m_hdrWidth || height != m_hdrHeight) {
@@ -106,6 +106,7 @@ void Renderer::render(const Model& model, const Camera& camera, const RenderSett
     glm::mat4 lightSpace = lightSpaceMatrix(model, direction);
 
     if (settings.shadowsEnabled) {
+        timer.begin(GpuPassShadow);
         m_shadowMap.bind();
         glViewport(0, 0, shadowMapSize, shadowMapSize);
         glEnable(GL_DEPTH_TEST);
@@ -113,6 +114,7 @@ void Renderer::render(const Model& model, const Camera& camera, const RenderSett
         m_shadowShader.use();
         m_shadowShader.setMat4("lightSpaceMatrix", lightSpace);
         model.draw(m_shadowShader);
+        timer.end();
 #ifndef NDEBUG
         checkGlError("shadow");
 #endif
@@ -121,6 +123,7 @@ void Renderer::render(const Model& model, const Camera& camera, const RenderSett
     float aspect = static_cast<float>(width) / static_cast<float>(height);
     glViewport(0, 0, width, height);
 
+    timer.begin(GpuPassForward);
     m_hdrBuffer->bind();
     glEnable(GL_DEPTH_TEST);
     glClearColor(0.1f, 0.12f, 0.15f, 1.0f);
@@ -145,11 +148,13 @@ void Renderer::render(const Model& model, const Camera& camera, const RenderSett
     m_pbrShader.setInt("shadowMap", 5);
     m_shadowMap.bindDepthTexture(5);
     model.draw(m_pbrShader);
+    timer.end();
 #ifndef NDEBUG
     checkGlError("forward");
 #endif
 
     // The quad covers every pixel, so the screen needs no clear and no depth test.
+    timer.begin(GpuPassTonemap);
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     glDisable(GL_DEPTH_TEST);
     m_tonemapShader.use();
@@ -157,6 +162,7 @@ void Renderer::render(const Model& model, const Camera& camera, const RenderSett
     m_tonemapShader.setFloat("exposure", settings.exposure);
     m_hdrBuffer->bindColorTexture(0);
     m_fullscreenQuad->draw();
+    timer.end();
 #ifndef NDEBUG
     checkGlError("tonemap");
 #endif

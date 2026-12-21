@@ -2,6 +2,7 @@
 
 #include "camera.h"
 #include "framebuffer.h"
+#include "gpu_timer.h"
 #include "mesh.h"
 #include "model.h"
 #include "shader.h"
@@ -44,7 +45,7 @@ public:
     Renderer();
 
     // width and height are the window's framebuffer size in pixels and must be non-zero.
-    void render(const Model& model, const Camera& camera, const RenderSettings& settings, int width, int height);
+    void render(const Model& model, const Camera& camera, const RenderSettings& settings, GpuTimer& timer, int width, int height);
 
 private:
     Shader m_shadowShader;

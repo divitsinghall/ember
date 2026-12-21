@@ -1,5 +1,6 @@
 #include "ui.h"
 
+#include "gpu_timer.h"
 #include "renderer.h"
 
 #include <imgui.h>
@@ -29,8 +30,10 @@ bool Ui::wantsInput() const
     return io.WantCaptureMouse || io.WantCaptureKeyboard;
 }
 
-void Ui::draw(RenderSettings& settings)
+void Ui::draw(RenderSettings& settings, const GpuTimer& timer, float cpuFrameMs)
 {
+    const char* passNames[GpuPassCount] = {"Shadow", "Forward", "Tonemap", "UI"};
+
     ImGui_ImplOpenGL3_NewFrame();
     ImGui_ImplGlfw_NewFrame();
     ImGui::NewFrame();
@@ -49,6 +52,12 @@ void Ui::draw(RenderSettings& settings)
     ImGui::SliderInt("Point lights", &settings.pointLightCount, 0, maxPointLights, "%d", clamp);
     ImGui::Checkbox("Shadows", &settings.shadowsEnabled);
     ImGui::SliderFloat("Shadow bias", &settings.shadowBias, 0.0f, 0.02f, "%.4f", clamp);
+
+    ImGui::SeparatorText("Timings");
+    ImGui::Text("CPU frame: %.2f ms", cpuFrameMs);
+    for (int pass = 0; pass < GpuPassCount; ++pass) {
+        ImGui::Text("GPU %s: %.2f ms", passNames[pass], timer.milliseconds(static_cast<GpuPass>(pass)));
+    }
     ImGui::End();
 
     ImGui::Render();

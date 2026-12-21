@@ -2,6 +2,7 @@
 #include <GLFW/glfw3.h>
 
 #include "camera.h"
+#include "gpu_timer.h"
 #include "model.h"
 #include "renderer.h"
 #include "ui.h"
@@ -14,6 +15,7 @@ static void runFrameLoop(GLFWwindow* window, Renderer& renderer, Ui& ui, const M
 {
     Camera camera;
     RenderSettings settings;
+    GpuTimer timer;
     double lastTime = glfwGetTime();
 
     while (!glfwWindowShouldClose(window)) {
@@ -33,11 +35,14 @@ static void runFrameLoop(GLFWwindow* window, Renderer& renderer, Ui& ui, const M
         if (!ui.wantsInput()) {
             camera.update(window, deltaTime);
         }
-        renderer.render(model, camera, settings, width, height);
-        ui.draw(settings);
+        renderer.render(model, camera, settings, timer, width, height);
+        timer.begin(GpuPassUi);
+        ui.draw(settings, timer, deltaTime * 1000.0f);
+        timer.end();
 #ifndef NDEBUG
         checkGlError("ui");
 #endif
+        timer.endFrame();
 
         glfwSwapBuffers(window);
         glfwPollEvents();

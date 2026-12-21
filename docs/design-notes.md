@@ -70,3 +70,10 @@
 - The light direction is two sliders, azimuth and elevation, so it can never be a zero vector or point upward. A free xyz slider would need normalizing and a guard. Color and intensity are separate because a color picker stops at 1 while lighting is HDR.
 - At 90 degrees elevation the light looks along world up, which lookAt cannot handle, so the light view switches its up vector to +Z when the direction is nearly vertical.
 - Turning shadows off skips the shadow pass entirely instead of only ignoring its result. Sliders use AlwaysClamp so Ctrl+Click input cannot push the point light count past the shader's array of 16. The camera ignores input while ImGui wants the mouse or keyboard.
+
+## FR9: GPU timer per pass
+
+- GpuTimer wraps each pass (shadow, forward, tonemap, UI) in a GL_TIME_ELAPSED query and the panel shows the milliseconds. LearnOpenGL has no timer chapter, so this follows the OpenGL wiki "Query Object" page and the ARB_timer_query spec.
+- Two query sets alternate: one is written this frame while last frame's set is read. A result is read only when GL_QUERY_RESULT_AVAILABLE is true; otherwise the pass keeps its previous value, so the CPU never waits on the GPU. A third set or a ring of sets would make missing results rarer, but stale values for a frame are fine for a panel.
+- A pass that did not run last frame (shadows off) shows 0, because asking for the result of a query that never began is a GL error.
+- CPU frame time is the frame-to-frame time the loop already measures with glfwGetTime, so it includes waiting for vsync. Timing only the CPU submission would need extra timestamps for no use in the acceptance check.
