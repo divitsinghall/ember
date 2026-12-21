@@ -9,6 +9,7 @@
 
 #include <cstdio>
 #include <exception>
+#include <string>
 
 #ifndef NDEBUG
 static void checkGlError(const char* passName)
@@ -65,8 +66,17 @@ static void runFrameLoop(GLFWwindow* window, const Shader& shader, const Model& 
     }
 }
 
-int main()
+int main(int argc, char** argv)
 {
+    if (argc > 2) {
+        std::fprintf(stderr, "Usage: ember [path/to/model.gltf]\n");
+        return 1;
+    }
+    std::string modelPath = "assets/models/DamagedHelmet/DamagedHelmet.gltf";
+    if (argc == 2) {
+        modelPath = argv[1];
+    }
+
     if (!glfwInit()) {
         std::fprintf(stderr, "Failed to initialize GLFW\n");
         return 1;
@@ -97,7 +107,7 @@ int main()
     int exitCode = 0;
     try {
         Shader shader("shaders/basic.vert", "shaders/basic.frag");
-        Model model("assets/models/DamagedHelmet/DamagedHelmet.gltf");
+        Model model(modelPath);
         runFrameLoop(window, shader, model);
     } catch (const std::exception& error) {
         std::fprintf(stderr, "%s\n", error.what());

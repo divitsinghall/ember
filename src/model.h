@@ -17,12 +17,28 @@ public:
     void draw(const Shader& shader) const;
 
 private:
+    struct Material {
+        const Texture* baseColor;
+        const Texture* metallicRoughness;
+        const Texture* normal;
+        const Texture* occlusion;
+        const Texture* emissive;
+        glm::vec4 baseColorFactor;
+        float metallicFactor;
+        float roughnessFactor;
+        glm::vec3 emissiveFactor;
+    };
+
     struct DrawItem {
         std::unique_ptr<Mesh> mesh;
         glm::mat4 transform;
-        const Texture* baseColor;
+        const Material* material;
     };
 
-    std::vector<DrawItem> m_drawItems;
+    // Stand in for missing textures; the glTF factors then give the final value.
+    Texture m_white;
+    Texture m_flatNormal;
     std::vector<std::unique_ptr<Texture>> m_textures;
+    std::vector<Material> m_materials;
+    std::vector<DrawItem> m_drawItems;
 };

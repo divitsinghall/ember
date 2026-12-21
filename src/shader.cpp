@@ -17,9 +17,9 @@ static std::string readFile(const std::string& path)
     return contents.str();
 }
 
-static GLuint compileStage(GLenum stage, const std::string& path)
+// Returns 0 and fills errorLog when compilation fails.
+static GLuint compileStage(GLenum stage, const std::string& source, std::string& errorLog)
 {
-    std::string source = readFile(path);
     const char* sourcePtr = source.c_str();
 
     GLuint shader = glCreateShader(stage);
@@ -31,16 +31,29 @@ static GLuint compileStage(GLenum stage, const std::string& path)
     if (!success) {
         char log[1024];
         glGetShaderInfoLog(shader, sizeof(log), nullptr, log);
+        errorLog = log;
         glDeleteShader(shader);
-        throw std::runtime_error("Failed to compile " + path + ":\n" + log);
+        return 0;
     }
     return shader;
 }
 
 Shader::Shader(const std::string& vertexPath, const std::string& fragmentPath)
 {
-    GLuint vertex = compileStage(GL_VERTEX_SHADER, vertexPath);
-    GLuint fragment = compileStage(GL_FRAGMENT_SHADER, fragmentPath);
+    std::string vertexSource = readFile(vertexPath);
+    std::string fragmentSource = readFile(fragmentPath);
+    std::string errorLog;
+
+    GLuint vertex = compileStage(GL_VERTEX_SHADER, vertexSource, errorLog);
+    if (vertex == 0) {
+        throw std::runtime_error("Failed to compile " + vertexPath + ":\n" + errorLog);
+    }
+
+    GLuint fragment = compileStage(GL_FRAGMENT_SHADER, fragmentSource, errorLog);
+    if (fragment == 0) {
+        glDeleteShader(vertex);
+        throw std::runtime_error("Failed to compile " + fragmentPath + ":\n" + errorLog);
+    }
 
     m_program = glCreateProgram();
     glAttachShader(m_program, vertex);
@@ -74,9 +87,19 @@ void Shader::setInt(const std::string& name, int value) const
     glUniform1i(glGetUniformLocation(m_program, name.c_str()), value);
 }
 
+void Shader::setFloat(const std::string& name, float value) const
+{
+    glUniform1f(glGetUniformLocation(m_program, name.c_str()), value);
+}
+
 void Shader::setVec3(const std::string& name, const glm::vec3& value) const
 {
     glUniform3fv(glGetUniformLocation(m_program, name.c_str()), 1, glm::value_ptr(value));
+}
+
+void Shader::setVec4(const std::string& name, const glm::vec4& value) const
+{
+    glUniform4fv(glGetUniformLocation(m_program, name.c_str()), 1, glm::value_ptr(value));
 }
 
 void Shader::setMat4(const std::string& name, const glm::mat4& value) const

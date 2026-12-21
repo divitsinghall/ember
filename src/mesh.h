@@ -10,6 +10,8 @@ struct Vertex {
     glm::vec3 position;
     glm::vec3 normal;
     glm::vec2 uv;
+    // xyz is the tangent, w is +1 or -1 and gives the bitangent direction (glTF layout).
+    glm::vec4 tangent;
 };
 
 class Mesh {

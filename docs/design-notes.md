@@ -31,3 +31,11 @@
 - World matrices come straight from cgltf instead of a recursive walk of the node tree, which is less code and gives the same result.
 - A mesh used by several nodes is uploaded once per node. Sharing it would need an extra index table; neither test model needs it so far.
 - The parsed cgltf_data is held in a std::unique_ptr with cgltf_free as the deleter, so every error path frees it without a try/catch.
+
+## FR4 (part 2): Full glTF materials, tangents and Sponza
+
+- Each material holds base color, metallic-roughness, normal, occlusion and emissive textures plus the glTF factors. A missing texture becomes a 1 x 1 white texture (a flat normal for normal maps), so the factor alone gives the value, as the glTF spec defines.
+- Tangents come from the file when present. Otherwise they are computed per triangle as in LearnOpenGL "Normal Mapping", summed at shared vertices, made perpendicular to the normal, and given a handedness sign so mirrored UVs still work.
+- Triangles with zero UV area (DamagedHelmet has 10) are skipped, and a vertex left with no tangent gets any vector perpendicular to its normal. MikkTSpace would match the Khronos viewer exactly but is an extra library and much more code.
+- Every image is loaded once up front, indexed by its glTF image index, instead of lazily on first use. That is simpler and both test models use all their images.
+- The model path comes from the first command-line argument, with DamagedHelmet as the default.

@@ -28,6 +28,18 @@ Texture::Texture(const std::string& path)
     stbi_image_free(pixels);
 }
 
+Texture::Texture(unsigned char red, unsigned char green, unsigned char blue)
+{
+    unsigned char pixel[4] = {red, green, blue, 255};
+
+    glGenTextures(1, &m_id);
+    glBindTexture(GL_TEXTURE_2D, m_id);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+    // No mipmaps, so the min filter must not use them or the texture is incomplete.
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+}
+
 Texture::~Texture()
 {
     glDeleteTextures(1, &m_id);
