@@ -8,10 +8,12 @@ layout(location = 3) in vec4 aTangent;
 uniform mat4 model;
 uniform mat4 view;
 uniform mat4 projection;
+uniform mat4 lightSpaceMatrix;
 
 out vec3 vWorldPosition;
 out vec2 vUv;
 out mat3 vTbn;
+out vec4 vLightSpacePosition;
 
 void main()
 {
@@ -28,5 +30,6 @@ void main()
     vWorldPosition = worldPosition.xyz;
     vUv = aUv;
     vTbn = mat3(tangent, bitangent, normal);
+    vLightSpacePosition = lightSpaceMatrix * worldPosition;
     gl_Position = projection * view * worldPosition;
 }

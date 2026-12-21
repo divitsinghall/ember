@@ -24,8 +24,10 @@ public:
     void render(const Model& model, const Camera& camera, int width, int height);
 
 private:
+    Shader m_shadowShader;
     Shader m_pbrShader;
     Shader m_tonemapShader;
+    Framebuffer m_shadowMap;
     std::unique_ptr<Mesh> m_fullscreenQuad;
     std::vector<PointLight> m_pointLights;
     std::unique_ptr<Framebuffer> m_hdrBuffer;

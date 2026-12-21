@@ -1,6 +1,7 @@
 #include "renderer.h"
 
 #include <glad/glad.h>
+#include <glm/gtc/matrix_transform.hpp>
 
 #include <cstddef>
 #include <cstdint>
@@ -11,6 +12,9 @@ static const glm::vec3 lightDirection = glm::normalize(glm::vec3(-0.5f, -1.0f, -
 // A lit white surface reflects about 1/pi of the incoming light, so an intensity of 3 makes it reflect about 1.
 static const glm::vec3 lightColor = glm::vec3(3.0f);
 static const float exposure = 1.0f;
+static const int shadowMapSize = 2048;
+// In light-space depth units. Depth range and texel size both scale with the model's radius, so one value suits both models.
+static const float shadowBias = 0.005f;
 
 #ifndef NDEBUG
 static void checkGlError(const char* passName)
@@ -55,9 +59,23 @@ static std::unique_ptr<Mesh> makeFullscreenQuad()
     return std::make_unique<Mesh>(vertices, indices);
 }
 
+// LearnOpenGL "Shadow Mapping" uses a hand-picked orthographic box; fitting it around the model's
+// bounding sphere covers any model, from the 2 m helmet to the 30 m Sponza, without per-model constants.
+static glm::mat4 lightSpaceMatrix(const Model& model)
+{
+    glm::vec3 center = model.boundsCenter();
+    float radius = model.boundsRadius();
+    glm::vec3 eye = center - lightDirection * radius;
+    glm::mat4 view = glm::lookAt(eye, center, glm::vec3(0.0f, 1.0f, 0.0f));
+    glm::mat4 projection = glm::ortho(-radius, radius, -radius, radius, 0.0f, 2.0f * radius);
+    return projection * view;
+}
+
 Renderer::Renderer()
-    : m_pbrShader("shaders/pbr.vert", "shaders/pbr.frag")
+    : m_shadowShader("shaders/shadow.vert", "shaders/shadow.frag")
+    , m_pbrShader("shaders/pbr.vert", "shaders/pbr.frag")
     , m_tonemapShader("shaders/tonemap.vert", "shaders/tonemap.frag")
+    , m_shadowMap(shadowMapSize, shadowMapSize, FramebufferKind::DepthOnly)
     , m_fullscreenQuad(makeFullscreenQuad())
     , m_pointLights(makePointLights())
 {
@@ -67,10 +85,23 @@ void Renderer::render(const Model& model, const Camera& camera, int width, int h
 {
     // main skips frames while minimized, so this never builds a 0 x 0 framebuffer.
     if (width != m_hdrWidth || height != m_hdrHeight) {
-        m_hdrBuffer = std::make_unique<Framebuffer>(width, height);
+        m_hdrBuffer = std::make_unique<Framebuffer>(width, height, FramebufferKind::HdrColor);
         m_hdrWidth = width;
         m_hdrHeight = height;
     }
+
+    glm::mat4 lightSpace = lightSpaceMatrix(model);
+
+    m_shadowMap.bind();
+    glViewport(0, 0, shadowMapSize, shadowMapSize);
+    glEnable(GL_DEPTH_TEST);
+    glClear(GL_DEPTH_BUFFER_BIT);
+    m_shadowShader.use();
+    m_shadowShader.setMat4("lightSpaceMatrix", lightSpace);
+    model.draw(m_shadowShader);
+#ifndef NDEBUG
+    checkGlError("shadow");
+#endif
 
     float aspect = static_cast<float>(width) / static_cast<float>(height);
     glViewport(0, 0, width, height);
@@ -92,6 +123,11 @@ void Renderer::render(const Model& model, const Camera& camera, int width, int h
         m_pbrShader.setVec3(prefix + ".position", m_pointLights[i].position);
         m_pbrShader.setVec3(prefix + ".color", m_pointLights[i].color);
     }
+    m_pbrShader.setMat4("lightSpaceMatrix", lightSpace);
+    m_pbrShader.setFloat("shadowBias", shadowBias);
+    // Units 0 to 4 hold the material textures that Model::draw binds.
+    m_pbrShader.setInt("shadowMap", 5);
+    m_shadowMap.bindDepthTexture(5);
     model.draw(m_pbrShader);
 #ifndef NDEBUG
     checkGlError("forward");

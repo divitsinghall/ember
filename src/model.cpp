@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <stdexcept>
 
 // Per-triangle tangents from LearnOpenGL "Normal Mapping", summed at vertices shared by several triangles.
@@ -172,6 +173,9 @@ Model::Model(const std::string& path)
         m_materials.push_back(material);
     }
 
+    glm::vec3 boundsMin = glm::vec3(std::numeric_limits<float>::max());
+    glm::vec3 boundsMax = glm::vec3(-std::numeric_limits<float>::max());
+
     for (cgltf_size n = 0; n < data->nodes_count; ++n) {
         const cgltf_node& node = data->nodes[n];
         if (node.mesh == nullptr) {
@@ -189,8 +193,46 @@ Model::Model(const std::string& path)
             }
             std::size_t materialIndex = static_cast<std::size_t>(primitive.material - data->materials);
             m_drawItems.push_back(DrawItem{loadMesh(primitive), transform, &m_materials[materialIndex]});
+
+            // glTF requires min and max on POSITION, so the box comes from the accessor, not from every vertex.
+            const cgltf_accessor* position = cgltf_find_accessor(&primitive, cgltf_attribute_type_position, 0);
+            if (!position->has_min || !position->has_max) {
+                throw std::runtime_error("A POSITION accessor in " + path + " has no min or max");
+            }
+            glm::vec3 localMin = glm::make_vec3(position->min);
+            glm::vec3 localMax = glm::make_vec3(position->max);
+
+            // All 8 corners, because a rotated box's extremes can be any of its corners.
+            for (int corner = 0; corner < 8; ++corner) {
+                glm::vec3 point = localMin;
+                if ((corner & 1) != 0) {
+                    point.x = localMax.x;
+                }
+                if ((corner & 2) != 0) {
+                    point.y = localMax.y;
+                }
+                if ((corner & 4) != 0) {
+                    point.z = localMax.z;
+                }
+                glm::vec3 worldPoint = glm::vec3(transform * glm::vec4(point, 1.0f));
+                boundsMin = glm::min(boundsMin, worldPoint);
+                boundsMax = glm::max(boundsMax, worldPoint);
+            }
         }
     }
+
+    m_boundsCenter = 0.5f * (boundsMin + boundsMax);
+    m_boundsRadius = 0.5f * glm::length(boundsMax - boundsMin);
+}
+
+glm::vec3 Model::boundsCenter() const
+{
+    return m_boundsCenter;
+}
+
+float Model::boundsRadius() const
+{
+    return m_boundsRadius;
 }
 
 void Model::draw(const Shader& shader) const

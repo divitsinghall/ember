@@ -50,7 +50,15 @@
 
 ## FR7: HDR, tonemapping and gamma correction
 
-- The scene renders into a Framebuffer with a GL_RGBA16F color texture and a depth renderbuffer, then a full-screen quad tonemaps it to the screen. Follows LearnOpenGL "Framebuffers" and "HDR"; the quad is an ordinary Mesh, so no new vertex buffer code.
+- The scene renders into a Framebuffer with a GL_RGBA16F color texture and a depth renderbuffer (a depth texture since FR6), then a full-screen quad tonemaps it to the screen. Follows LearnOpenGL "Framebuffers" and "HDR"; the quad is an ordinary Mesh, so no new vertex buffer code.
 - Tonemapping is LearnOpenGL's exposure operator, 1 - exp(-color * exposure), with exposure fixed at 1 until the FR8 slider. Reinhard is simpler but has no exposure control; ACES-style curves look closer to film but are not in LearnOpenGL.
 - Gamma follows LearnOpenGL "Gamma Correction": base color and emissive images use GL_SRGB8_ALPHA8 so sampling returns linear values, and the tonemap shader encodes with pow(1 / 2.2). Enabling GL_FRAMEBUFFER_SRGB would use the exact sRGB curve, but whether the macOS window framebuffer supports it is not guaranteed, so the shader does it.
 - The HDR framebuffer is rebuilt when the window size changes, only after the zero-size check, so minimizing never creates a 0 x 0 framebuffer.
+
+## FR6: Directional shadow map with PCF
+
+- A 2048 x 2048 depth-only Framebuffer is rendered from the light first, then the forward pass applies 3 x 3 PCF and a slope-scaled bias, following LearnOpenGL "Shadow Mapping". The passes now live in renderer.cpp, in order: shadow, forward, tonemap. Shadows only dim the directional light, not the point lights or ambient.
+- Framebuffer takes a FramebufferKind; both kinds use a depth texture, so there is one code path, and DepthOnly sets glDrawBuffer and glReadBuffer to GL_NONE. The border depth of 1.0 makes lookups outside the map read as lit.
+- The orthographic light box is fitted to the model's bounding sphere, built from each primitive's POSITION min and max. Fitting to the camera frustum (or cascaded shadows) gives sharper shadows when zoomed in but is a P2 stretch item.
+- PCF uses a sampler2D and a loop as in the chapter. A sampler2DShadow with hardware comparison would filter each tap for free, but it is one more GL concept for the same 3 x 3 kernel.
+- The shadow pass reuses Model::draw with a shader that discards below alphaCutoff, so plant leaves cast leaf-shaped shadows.

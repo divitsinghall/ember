@@ -15,6 +15,9 @@ public:
     explicit Model(const std::string& path);
 
     void draw(const Shader& shader) const;
+    // World-space bounding sphere of every drawn primitive.
+    glm::vec3 boundsCenter() const;
+    float boundsRadius() const;
 
 private:
     struct Material {
@@ -43,4 +46,6 @@ private:
     std::vector<std::unique_ptr<Texture>> m_textures;
     std::vector<Material> m_materials;
     std::vector<DrawItem> m_drawItems;
+    glm::vec3 m_boundsCenter = glm::vec3(0.0f);
+    float m_boundsRadius = 0.0f;
 };

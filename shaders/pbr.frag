@@ -11,6 +11,7 @@ struct PointLight {
 in vec3 vWorldPosition;
 in vec2 vUv;
 in mat3 vTbn;
+in vec4 vLightSpacePosition;
 
 uniform sampler2D baseColorTexture;
 uniform sampler2D metallicRoughnessTexture;
@@ -29,8 +30,36 @@ uniform vec3 lightDirection;
 uniform vec3 lightColor;
 uniform PointLight pointLights[MAX_POINT_LIGHTS];
 uniform int pointLightCount;
+uniform sampler2D shadowMap;
+uniform float shadowBias;
 
 out vec4 fragColor;
+
+// 3 x 3 PCF from LearnOpenGL "Shadow Mapping". Returns 0 when fully lit and 1 when fully in shadow.
+float shadowAmount(vec3 normal, vec3 l)
+{
+    // The light uses an orthographic projection, so w is 1 and xyz is already in normalized device coordinates.
+    vec3 projected = vLightSpacePosition.xyz * 0.5 + 0.5;
+    // Nothing beyond the light's far plane was rendered into the map, so count it as lit.
+    if (projected.z > 1.0) {
+        return 0.0;
+    }
+
+    // Surfaces at grazing angles to the light cover more depth per texel, so they need a larger bias to avoid acne.
+    float bias = max(shadowBias * (1.0 - dot(normal, l)), shadowBias * 0.1);
+    vec2 texelSize = 1.0 / vec2(textureSize(shadowMap, 0));
+
+    float shadow = 0.0;
+    for (int x = -1; x <= 1; ++x) {
+        for (int y = -1; y <= 1; ++y) {
+            float closestDepth = texture(shadowMap, projected.xy + vec2(x, y) * texelSize).r;
+            if (projected.z - bias > closestDepth) {
+                shadow += 1.0;
+            }
+        }
+    }
+    return shadow / 9.0;
+}
 
 float distributionGgx(vec3 n, vec3 h, float roughness)
 {
@@ -104,7 +133,9 @@ void main()
     // Non-metals reflect about 4% head-on; metals tint the reflection with their albedo.
     vec3 f0 = mix(vec3(0.04), albedo, metallic);
 
-    vec3 color = shade(n, v, -lightDirection, lightColor, albedo, metallic, roughness, f0);
+    // The bias uses the surface normal, not the normal-mapped one, because the shadow map only knows the geometry.
+    float shadow = shadowAmount(normalize(vTbn[2]), -lightDirection);
+    vec3 color = shade(n, v, -lightDirection, lightColor, albedo, metallic, roughness, f0) * (1.0 - shadow);
     for (int i = 0; i < pointLightCount; ++i) {
         vec3 toLight = pointLights[i].position - vWorldPosition;
         float lightDistance = length(toLight);
